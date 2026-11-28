@@ -357,7 +357,7 @@ mod tests {
         for language in [EnterpriseLanguage::Java, EnterpriseLanguage::CSharp, EnterpriseLanguage::Kotlin, EnterpriseLanguage::Swift] {
             match run_sandboxed_compiler_probe(language) {
                 Ok(Some(run)) => {
-                    assert!(run.success, "{language:?} compiler check failed: {}", run.stderr);
+                    assert!(run.success, "{language:?} compiler check failed (status={:?}, timed_out={}, enforcement={:?}); stdout={:?}; stderr={:?}", run.status_code, run.timed_out, run.enforcement, run.stdout, run.stderr);
                     assert_eq!(run.enforcement.landlock, crate::sandbox::Enforcement::Enforced);
                     assert_eq!(run.enforcement.seccomp, crate::sandbox::Enforcement::Enforced);
                 }
