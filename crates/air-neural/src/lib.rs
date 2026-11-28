@@ -11,6 +11,8 @@ pub use hdc::{HyperVector, HYPERVECTOR_BITS, HYPERVECTOR_WORDS};
 pub use simd::{hamming_distance, hamming_distance_scalar};
 pub use ternary_snn::{PackedTernaryRouter, RouteScore, Ternary};
 pub mod bitcos;
+pub mod github_route;
+pub use github_route::{route_github_domain, route_languages, GithubDomain, Language, RouteCandidate};
 
 #[cfg(test)]
 mod integration_tests {
