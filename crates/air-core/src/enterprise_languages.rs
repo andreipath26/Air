@@ -357,7 +357,7 @@ pub fn run_sandboxed_compiler_probe(language: EnterpriseLanguage) -> std::io::Re
 }
 
 fn executable_on_path(name: &str) -> Option<std::path::PathBuf> {
-    std::env::var_os("PATH")?.split_paths().map(|dir| dir.join(name)).find(|path| {
+    std::env::split_paths(&std::env::var_os("PATH")?).map(|dir| dir.join(name)).find(|path| {
         std::fs::metadata(path).map(|metadata| metadata.is_file()).unwrap_or(false)
     })
 }

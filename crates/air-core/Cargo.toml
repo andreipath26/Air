@@ -19,7 +19,6 @@ tree-sitter-rust = "0.23"
 tree-sitter-python = "0.23"
 tree-sitter-java = "0.23"
 tree-sitter-c-sharp = "0.23"
-tree-sitter-kotlin = "0.3"
-tree-sitter-kotlin-runtime = { package = "tree-sitter", version = "0.20" }
+tree-sitter-kotlin-ng = "1.1"
 tree-sitter-swift = "0.7"
 libc = "0.2"
