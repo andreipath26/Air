@@ -385,6 +385,8 @@ fn build_seccomp_filter(allow_vfork: bool, allow_fork: bool) -> Vec<libc::sock_f
     const OFF_ARCH: u32 = 4;
     const OFF_NR: u32 = 0;
     const OFF_ARG0: u32 = 16;
+    const OFF_ARG1: u32 = 24;
+    const OFF_ARG2: u32 = 32;
     const THREAD_FLAGS: u32 = 0x0001_0900; // CLONE_VM | CLONE_SIGHAND | CLONE_THREAD
     // glibc posix_spawn's vfork-style clone. Match the complete flags word,
     // including SIGCHLD, so this cannot be widened by extra clone capabilities.
@@ -433,9 +435,39 @@ fn build_seccomp_filter(allow_vfork: bool, allow_fork: bool) -> Vec<libc::sock_f
             code.push(jump_eq(libc::SYS_vfork as u32, 0, 1));
             code.push(ins(BPF_RET | BPF_K, 0, 0, SECCOMP_RET_ERRNO | libc::EPERM as u32));
         }
+        // Rust's trusted compiler process launch uses a local AF_UNIX socketpair
+        // for its exec-error channel. Permit only SOCK_STREAM with optional
+        // CLOEXEC/NONBLOCK flags and protocol 0; network socketpairs remain denied.
+        const AF_UNIX: u32 = 1;
+        const SOCK_STREAM: u32 = 1;
+        const SOCK_CLOEXEC: u32 = 0x0008_0000;
+        const SOCK_NONBLOCK: u32 = 0x0000_0800;
+        let socketpair_jump = code.len();
+        code.push(jump_eq(libc::SYS_socketpair as u32, 0, 0));
+        if allow_fork && allow_vfork {
+            code.push(ins(BPF_LD | BPF_W | BPF_ABS, 0, 0, OFF_ARG0));
+            code.push(jump_eq(AF_UNIX, 1, 0));
+            code.push(ins(BPF_RET | BPF_K, 0, 0, SECCOMP_RET_ERRNO | libc::EPERM as u32));
+            code.push(ins(BPF_LD | BPF_W | BPF_ABS, 0, 0, OFF_ARG1));
+            code.push(ins(BPF_ALU | BPF_AND | BPF_K, 0, 0, !(SOCK_CLOEXEC | SOCK_NONBLOCK)));
+            code.push(jump_eq(SOCK_STREAM, 1, 0));
+            code.push(ins(BPF_RET | BPF_K, 0, 0, SECCOMP_RET_ERRNO | libc::EPERM as u32));
+            code.push(ins(BPF_LD | BPF_W | BPF_ABS, 0, 0, OFF_ARG1));
+            code.push(ins(BPF_ALU | BPF_AND | BPF_K, 0, 0, !(SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK)));
+            code.push(jump_eq(0, 1, 0));
+            code.push(ins(BPF_RET | BPF_K, 0, 0, SECCOMP_RET_ERRNO | libc::EPERM as u32));
+            code.push(ins(BPF_LD | BPF_W | BPF_ABS, 0, 0, OFF_ARG2));
+            code.push(jump_eq(0, 1, 0));
+            code.push(ins(BPF_RET | BPF_K, 0, 0, SECCOMP_RET_ERRNO | libc::EPERM as u32));
+            code.push(ins(BPF_RET | BPF_K, 0, 0, SECCOMP_RET_ALLOW));
+        } else {
+            code.push(ins(BPF_RET | BPF_K, 0, 0, SECCOMP_RET_ERRNO | libc::EPERM as u32));
+        }
+        let socketpair_next = code.len();
+        code[socketpair_jump].jf = (socketpair_next - socketpair_jump - 1) as u8;
+
         let denied: &[libc::c_long] = &[
             libc::SYS_socket,
-            libc::SYS_socketpair,
             libc::SYS_sendto,
             libc::SYS_recvfrom,
             libc::SYS_sendmsg,
@@ -480,8 +512,7 @@ fn build_seccomp_filter(allow_vfork: bool, allow_fork: bool) -> Vec<libc::sock_f
         // SYS_vfork is denied by default and allowed only in compiler mode.
         // The posix_spawn child inherits Landlock, no_new_privs, seccomp and
         // all rlimits. Unknown and namespace/process flags are rejected.
-        let clone_deny = SECCOMP_RET_ERRNO
-            | if allow_fork { libc::E2BIG as u32 } else { libc::EPERM as u32 };
+        let clone_deny = SECCOMP_RET_ERRNO | libc::EPERM as u32;
         // Use calculated branch offsets for compiler-only spawn words;
         // this keeps the BPF jumps correct as the strict thread filter evolves.
         let clone_jump = code.len();
@@ -970,6 +1001,56 @@ fn main() {
             "Rust std cc spawn failed: exit_code={:?} (100 + raw errno on spawn failure)",
             output.status.code(),
         );
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn compiler_profile_allows_only_af_unix_stream_socketpair() {
+        if !Path::new("/usr/bin/python3").exists() {
+            return;
+        }
+        let root = root();
+        let mut config = shell_config(&root);
+        config.allow_vfork_for_toolchain(true);
+        config.allow_fork_for_toolchain(true);
+        let script = r#"import errno, socket
+left, right = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)
+left.close(); right.close()
+try:
+    socket.socketpair(socket.AF_INET, socket.SOCK_STREAM)
+except OSError as error:
+    assert error.errno == errno.EPERM, error
+else:
+    raise AssertionError('compiler profile allowed AF_INET socketpair')
+print('SANDBOX_SOCKETPAIR_SCOPE=pass')"#;
+        let args = [OsString::from("-S"), OsString::from("-c"), OsString::from(script)];
+        let output = run_sandboxed("/usr/bin/python3", &args, &config).unwrap();
+        assert!(
+            output.status.success(),
+            "compiler socketpair policy failed: stdout={} stderr={}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr),
+        );
+        assert!(String::from_utf8_lossy(&output.stdout).contains("SANDBOX_SOCKETPAIR_SCOPE=pass"));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn strict_default_blocks_af_unix_socketpair() {
+        if !Path::new("/usr/bin/python3").exists() {
+            return;
+        }
+        let root = root();
+        let config = shell_config(&root);
+        let args = [
+            OsString::from("-S"),
+            OsString::from("-c"),
+            OsString::from("import socket; socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)"),
+        ];
+        let output = run_sandboxed("/usr/bin/python3", &args, &config).unwrap();
+        assert!(!output.status.success(), "strict sandbox allowed socketpair");
         let _ = std::fs::remove_dir_all(root);
     }
 
