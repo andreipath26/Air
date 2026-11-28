@@ -76,5 +76,12 @@ pub mod compiler_repair;
 
 pub mod patch;
 pub mod incremental_syntax;
-pub mod invariants;
 pub mod sandbox;
+pub mod systems_language;
+pub mod systems_diagnostics;
+
+pub mod systems_dependency;
+
+pub mod polyglot;
+
+pub mod invariants;
