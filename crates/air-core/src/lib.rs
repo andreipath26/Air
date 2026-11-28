@@ -86,5 +86,9 @@ pub mod polyglot;
 
 pub mod htn;
 
+pub mod invariants;
+
+pub mod enterprise_languages;
+
 pub mod github_policy;
 pub mod ci_diagnostics;
