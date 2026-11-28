@@ -173,7 +173,7 @@ impl CapabilityRegistry{
 pub fn execute(program:&Program,inputs:BTreeMap<String,Value>,caps:&CapabilityRegistry)->Result<Execution>{
     caps.validate()?;
     if program.inputs.len()>64||program.body.len()>MAX_COLLECTION{return Err("program bounds".into())}
-    let declared:std::collections::BTreeSet<_>=program.inputs.iter().collect();if declared.len()!=program.inputs.len()||inputs.keys().any(|k|!declared.contains(k)){return Err("program input mismatch".into())}
+    let declared:std::collections::BTreeSet<_>=program.inputs.iter().collect();if declared.len()!=program.inputs.len()||program.inputs.iter().any(|k|!valid_name(k))||inputs.len()!=program.inputs.len()||inputs.keys().any(|k|!declared.contains(k)){return Err("program input mismatch".into())}
     let mut vars:HashMap<String,Value>=inputs.into_iter().collect();let mut events=Vec::new();let mut steps=0;run_steps(&program.body,&mut vars,&mut events,&mut steps,0,caps)?;
     let result=if let Some(out)=&program.output{eval(out,&mut vars,&mut steps,0)?}else{Value::Unit};
     Ok(Execution{variables:vars.into_iter().collect(),events,result,steps})
