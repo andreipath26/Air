@@ -10,7 +10,7 @@ const MAX_REQUEST: usize = 8192;
 const MAX_CONTEXT: usize = 4096;
 const MAX_OUTPUT: usize = 32768;
 const MAX_RULE_BYTES: usize = 1024 * 1024;
-const HELP: &str = "AIR experimental coding interface (proposal only)\n  air-cli coding inspect WEIGHTS.airw\n  air-cli coding native WEIGHTS.airw LANGUAGE TASK [CONTEXT_FILE]\n  air-cli coding native-chat WEIGHTS.airw LANGUAGE [CONTEXT_FILE]\n  air-cli coding hybrid WEIGHTS.airw LANGUAGE TASK LLAMA_SERVER GGUF PORT [CONTEXT_FILE]\n  air-cli coding hybrid-chat WEIGHTS.airw LANGUAGE LLAMA_SERVER GGUF PORT [CONTEXT_FILE]\n  air-cli coding init-empty WEIGHTS.airw LANGUAGE\n  air-cli coding openset WEIGHTS.airw LANGUAGE TASK PORT MODEL_ID [CONTEXT_FILE]\n  air-cli coding openset-chat WEIGHTS.airw LANGUAGE PORT MODEL_ID [CONTEXT_FILE]\n  air-cli coding openset-check PORT MODEL_ID\nHybrid requires a binary compiled with --features hybrid. Candidates are not behaviorally verified.";
+const HELP: &str = "AIR experimental coding interface (proposal only)\n  air-cli coding inspect WEIGHTS.airw\n  air-cli coding learn-procedure NAME SAMPLES.json OUTPUT.airw\n  air-cli coding native WEIGHTS.airw LANGUAGE 'compose NAME: a b CAPABILITY'\n  air-cli coding native WEIGHTS.airw LANGUAGE TASK [CONTEXT_FILE]\n  air-cli coding native-chat WEIGHTS.airw LANGUAGE [CONTEXT_FILE]\n  air-cli coding hybrid WEIGHTS.airw LANGUAGE TASK LLAMA_SERVER GGUF PORT [CONTEXT_FILE]\n  air-cli coding hybrid-chat WEIGHTS.airw LANGUAGE LLAMA_SERVER GGUF PORT [CONTEXT_FILE]\n  air-cli coding init-empty WEIGHTS.airw LANGUAGE\n  air-cli coding openset WEIGHTS.airw LANGUAGE TASK PORT MODEL_ID [CONTEXT_FILE]\n  air-cli coding openset-chat WEIGHTS.airw LANGUAGE PORT MODEL_ID [CONTEXT_FILE]\n  air-cli coding openset-check PORT MODEL_ID\nHybrid requires a binary compiled with --features hybrid. Candidates are not behaviorally verified.";
 #[derive(Debug, Serialize)]
 struct Answer {
     mode: &'static str,
@@ -77,6 +77,14 @@ impl Native {
         }
         if !self.archive.manifest().languages.iter().any(|l| l == language) {
             return Ok(Answer::abstain(mode, "language absent from AIRW"));
+        }
+        if context.is_empty() && matches!(language,"rust"|"python") && task.starts_with("compose ") {
+            let caps=air_core::executable_coding::load(&self.archive)?;
+            if let Some((name,code))=air_core::executable_coding::compose(task,&caps)? {
+                let candidate=air_core::executable_coding::render(language,&name,&code)?;
+                return Ok(Answer::proposal(mode,"native_composed_ir",0,candidate));
+            }
+            return Ok(Answer::abstain(mode,"unresolved executable capability"));
         }
         // Exact archived examples are explicitly labelled as replay, not intelligence.
         // Context-bearing requests cannot safely replay a context-free candidate.
@@ -195,6 +203,17 @@ fn openset_budget(task: &str) -> Result<(u32,u64)> {
 pub fn run(args: &[String]) -> Result<()> {
     match args.first().map(String::as_str) {
         None | Some("--help" | "-h") => { println!("{HELP}"); Ok(()) }
+        Some("learn-procedure") if args.len() == 4 => {
+            let mut raw=Vec::new();
+            File::open(&args[2])?.take(65537).read_to_end(&mut raw)?;
+            if raw.len()>65536 {return Err("sample file too large".into())}
+            let samples=serde_json::from_slice(&raw)?;
+            let capability=air_core::executable_coding::learn(&args[1],samples)?.ok_or("no learned procedure matches independent examples")?;
+            let bytes=air_core::executable_coding::pack(&[capability])?;
+            std::fs::OpenOptions::new().write(true).create_new(true).open(&args[3])?.write_all(&bytes)?;
+            println!("{}",serde_json::json!({"status":"learned_from_examples","model_calls":0,"archive_bytes":bytes.len(),"scope":"checked_i64_expression","verification":"finite_examples_only"}));
+            Ok(())
+        }
         Some("init-empty") if args.len() == 3 => {
             let mut archive = air_weights::ArchiveBuilder::new("empty-coding-control");
             archive.add_language(&args[2])?;
@@ -284,6 +303,13 @@ mod tests {
         let a=openset(&n,"rust","add","",0,"").unwrap();
         assert_eq!(a.model_calls,0);
         assert_eq!(a.verification,"unverified");
+    }
+    #[test] fn native_composition_is_not_archive_replay() {
+        let n=fixture();
+        let a=n.propose("native","rust","compose new_formula: a b mul 7 add","").unwrap();
+        assert_eq!(a.origin,"native_composed_ir");
+        assert_eq!(a.model_calls,0);
+        assert!(a.candidate.unwrap().contains("checked_mul"));
     }
     #[test] fn native_proposals_are_never_claimed_verified() {
         let n = fixture();
