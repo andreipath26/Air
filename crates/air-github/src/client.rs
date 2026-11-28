@@ -104,7 +104,7 @@ impl GitHubClient {
 }
 
 fn is_mutation(method: &Method) -> bool {
-    !matches!(*method, Method::GET | Method::HEAD | Method::OPTIONS)
+    method != Method::GET && method != Method::HEAD && method != Method::OPTIONS
 }
 
 #[cfg(test)]
