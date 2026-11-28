@@ -62,7 +62,7 @@ fn path_and_line(line: &str) -> (Option<String>, Option<usize>) {
     }
     for token in line.split_whitespace() {
         if let Some((path, line_number)) = clean_candidate(token) {
-            if language_for_path(&path).is_some() { return (Some(path, line_number)); }
+            if language_for_path(&path).is_some() { return (Some(path), line_number); }
         }
     }
     (None, None)
