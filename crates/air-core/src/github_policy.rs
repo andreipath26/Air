@@ -163,7 +163,7 @@ mod tests {
     #[test]
     fn readonly_flag_blocks_all_mutations() {
         let policy = GithubMutationPolicy::from_args(["--github-readonly"]);
-        assert_eq!(policy.authorize(GithubMutation::Other, "andreipath26/Air", None, &[]), Ok(()));
+        assert_eq!(policy.authorize(GithubMutation::Other, "andreipath26/Air", None, &[]), Err(GateError::ReadOnly));
         assert_eq!(policy.authorize(GithubMutation::CreateCommit, "andreipath26/Air", Some("main"), &evidence()), Err(GateError::ReadOnly));
     }
     #[test]
