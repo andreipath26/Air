@@ -1,6 +1,6 @@
 //! Operator-managed loopback OpenAI-compatible server (OpenSet candidate).
 //! Does not launch, download, identify model bytes or enforce server memory limits.
-use crate::{Completion, CompletionBackend, GenerationOptions, ModelFamily, ResourceLimits, StablePromptBuilder, ThinkingMode};
+use crate::{Completion, CompletionBackend, GenerationOptions, ResourceLimits, StablePromptBuilder, ThinkingMode};
 use serde_json::{json, Value};
 use std::{io::Read, time::{Duration, Instant}};
 
@@ -20,10 +20,14 @@ impl OpenSetBackend {
         if port == 0 || model.trim().is_empty() || model.len() > 256 || model.chars().any(char::is_control) {
             return Err("invalid local port or model identifier".into());
         }
-        let limits = limits.effective_for(ModelFamily::Qwen25Coder7B)?;
+        Self::with_timeout(port, model, limits, Duration::from_secs(120))
+    }
+    pub fn with_timeout(port: u16, model: &str, limits: ResourceLimits, timeout: Duration) -> Result<Self, String> {
+        if port == 0 || model.trim().is_empty() || model.len() > 256 || model.chars().any(char::is_control) || timeout.is_zero() || timeout > Duration::from_secs(3600) { return Err("invalid local endpoint or timeout".into()); }
+        let limits = limits.validate()?;
         Ok(Self { base: format!("http://127.0.0.1:{port}"), model: model.into(),
             agent: ureq::AgentBuilder::new().redirects(0).try_proxy_from_env(false)
-                .timeout_connect(Duration::from_secs(2)).timeout(Duration::from_secs(120)).build(), limits })
+                .timeout_connect(Duration::from_secs(2)).timeout(timeout).build(), limits })
     }
     fn decode(response: ureq::Response) -> Result<Value, String> {
         if response.status() != 200 { return Err("unexpected local server status".into()); }
@@ -34,13 +38,17 @@ impl OpenSetBackend {
     }
     /// Exact advertised ID check, not a cryptographic model identity check.
     pub fn check_model(&self) -> Result<(), String> {
+        self.advertised_context().map(|_| ())
+    }
+    fn advertised_context(&self) -> Result<u32, String> {
         let response = self.agent.get(&format!("{}/v1/models", self.base)).call().map_err(|e|e.to_string())?;
         let value = Self::decode(response)?;
         let models = value.get("data").and_then(Value::as_array).ok_or("invalid model inventory")?;
-        if !models.iter().any(|v|v.get("id").and_then(Value::as_str)==Some(self.model.as_str())) {
-            return Err("requested model ID is not advertised by local server".into());
+        let model = models.iter().find(|v|v.get("id").and_then(Value::as_str)==Some(self.model.as_str())).ok_or("requested model ID is not advertised by local server")?;
+        match model.pointer("/meta/n_ctx") {
+            None => Ok(self.limits.context_tokens),
+            Some(v) => v.as_u64().filter(|n| *n > 0).map(|n| n.min(u64::from(self.limits.context_tokens)) as u32).ok_or_else(|| "invalid advertised context".to_owned()),
         }
-        Ok(())
     }
 }
 // Normalize exactly one complete Markdown source wrapper for a known source
@@ -71,19 +79,20 @@ fn normalize_source(content: &str, grammar: Option<crate::OutputGrammar>) -> Res
     match grammar { Some(g) => g.filter_output(source), None => Ok(source.to_owned()) }
 }
 
-impl CompletionBackend for OpenSetBackend {
-    fn complete(&self, prompt: &str, options: &GenerationOptions) -> Result<Completion, String> {
+impl OpenSetBackend {
+    /// Return bounded server-reported telemetry alongside the normalized proposal.
+    pub fn complete_with_telemetry(&self, prompt: &str, options: &GenerationOptions) -> Result<(Completion, Value), String> {
         if options.thinking != ThinkingMode::Direct { return Err("OpenSet reasoning budget is not supported".into()); }
         let prompt = StablePromptBuilder::default().build(prompt)?;
-        let cap = options.max_new_tokens.min(self.limits.max_new_tokens);
-        if cap == 0 || cap >= self.limits.context_tokens { return Err("invalid output budget".into()); }
+        let requested = options.max_new_tokens.min(self.limits.max_new_tokens);
+        if requested == 0 { return Err("invalid output budget".into()); }
         // Conservative byte bound reserves space for the chat template. The
         // external server must enforce its configured token context as well.
-        let budget = (self.limits.context_tokens - cap).saturating_sub(128) as usize;
-        if prompt.system_prefix().len() + prompt.user_prompt().len() > budget {
-            return Err("prompt exceeds conservative local context budget".into());
-        }
-        self.check_model()?;
+        let reserve = (prompt.system_prefix().len() + prompt.user_prompt().len() + 128) as u32;
+        if reserve >= self.limits.context_tokens { return Err("prompt exceeds conservative local context budget".into()); }
+        let context = self.advertised_context()?;
+        let cap = requested.min(context.saturating_sub(reserve));
+        if cap == 0 { return Err("prompt exceeds advertised local context budget".into()); }
         let started = Instant::now();
         let body = json!({"model":self.model,"messages":[{"role":"system","content":prompt.system_prefix()},
             {"role":"user","content":prompt.user_prompt()}],"temperature":0.2,"top_p":0.95,"max_tokens":cap,"stream":false});
@@ -97,7 +106,21 @@ impl CompletionBackend for OpenSetBackend {
         }
         let content = message.get("content").and_then(Value::as_str).ok_or("missing completion content")?.trim();
         let text = normalize_source(content, options.grammar)?;
-        Ok(Completion {text,elapsed:started.elapsed()})
+        let elapsed = started.elapsed();
+        let telemetry = json!({"request_ms":elapsed.as_millis() as u64,"context_tokens":context,"requested_tokens":requested,"generation_cap":cap,
+            "prompt_tokens":value.pointer("/usage/prompt_tokens").and_then(Value::as_u64),
+            "completion_tokens":value.pointer("/usage/completion_tokens").and_then(Value::as_u64),
+            "prompt_ms":value.pointer("/timings/prompt_ms").and_then(Value::as_f64),
+            "predicted_ms":value.pointer("/timings/predicted_ms").and_then(Value::as_f64),
+            "predicted_per_second":value.pointer("/timings/predicted_per_second").and_then(Value::as_f64),
+            "draft_n":value.pointer("/timings/draft_n").and_then(Value::as_u64),
+            "draft_n_accepted":value.pointer("/timings/draft_n_accepted").and_then(Value::as_u64)});
+        Ok((Completion {text,elapsed},telemetry))
+    }
+}
+impl CompletionBackend for OpenSetBackend {
+    fn complete(&self, prompt: &str, options: &GenerationOptions) -> Result<Completion,String> {
+        self.complete_with_telemetry(prompt,options).map(|(completion,_)|completion)
     }
 }
 
@@ -160,6 +183,24 @@ mod tests {
         assert!(normalize_source("```rust\nfn a(){}\n```",None).is_err());
         assert_eq!(normalize_source("```rs\r\nfn a(){}\r\n```",rust).unwrap(),"fn a(){}");
         assert_eq!(normalize_source("```python\ndef answer():\n    return 42\n```",Some(crate::OutputGrammar::Python)).unwrap(),"def answer():\n    return 42");
+    }
+    #[test] fn large_budget_respects_advertised_context_and_reports_telemetry() {
+        let inv = json!({"data":[{"id":"qwen-local","meta":{"n_ctx":2048}}]});
+        let mut reply = response("stop");
+        reply["usage"] = json!({"completion_tokens":32});
+        reply["timings"] = json!({"predicted_per_second":4.0});
+        let (port,worker)=fixture(vec![inv,reply]);
+        let limits=ResourceLimits{context_tokens:4096,max_new_tokens:3072,..Default::default()};
+        let backend=OpenSetBackend::with_timeout(port,"qwen-local",limits,Duration::from_secs(900)).unwrap();
+        let options=GenerationOptions{max_new_tokens:3072,..Default::default()};
+        let (_,stats)=backend.complete_with_telemetry("task",&options).unwrap();
+        assert_eq!(stats["context_tokens"],2048);
+        assert_eq!(stats["completion_tokens"],32);
+        assert_eq!(stats["predicted_per_second"],4.0);
+        let cap=stats["generation_cap"].as_u64().unwrap();
+        assert!(cap>256 && cap<2048);
+        let requests = worker.join().unwrap();
+        assert!(requests[1].contains(&format!("\"max_tokens\":{cap}")));
     }
     #[test] fn rejects_truncation_and_wrong_model() {
         let (port,worker)=fixture(vec![inventory(),response("length")]);

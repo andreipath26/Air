@@ -18,3 +18,6 @@ Pin runtime revision, executable hash, model GGUF hash and quantization. Test lo
 
 ## Source response normalization
 For Rust and Python only, a single complete matching Markdown code wrapper (or unlabelled wrapper) is stripped before local output filtering. Wrong language, surrounding prose, multiple fences, empty output, oversized output, and non-stop completions remain rejected. This is formatting normalization, not behavioral verification.
+
+## Adaptive OpenSet budgets
+The external server path uses an operator-side context ceiling of 4096 tokens and respects a smaller advertised meta.n_ctx when present. It conservatively reserves prompt bytes plus chat overhead, then caps generation to remaining context. CLI defaults: 512 simple, 1024 implementation/repair, 3072 complete application; AIR_MAX_TOKENS (1–4096) and AIR_TIMEOUT_SECONDS (1–3600) override. Timeout defaults to twice requested tokens plus 60 seconds, capped at one hour. JSON answers include server-reported token counts and timing when available; null means unreported. The managed CPU runner retains its separate resource profile. Truncation still fails closed; streaming and multi-request continuation are not implemented.
