@@ -132,6 +132,7 @@ pub struct DiscussionCategory {
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Discussion {
     pub id: String,
     pub number: u64,
@@ -144,6 +145,7 @@ pub struct Discussion {
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DiscussionComment {
     pub id: String,
     pub body: String,
@@ -670,6 +672,22 @@ mod tests {
         assert_eq!(segment("team/name?x=1"), "team%2Fname%3Fx%3D1");
         assert_eq!(segment("name with space"), "name%20with%20space");
         assert_eq!(segment("repo_name"), "repo_name");
+    }
+
+    #[test]
+    fn graphql_discussion_fields_decode_from_camel_case() {
+        let value = serde_json::json!({
+            "id": "D_1",
+            "number": 1,
+            "title": "Example",
+            "body": "Body",
+            "url": "https://github.com/example/repo/discussions/1",
+            "createdAt": "2026-01-01T00:00:00Z",
+            "updatedAt": "2026-01-01T00:00:00Z",
+            "answer": null
+        });
+        let discussion: Discussion = serde_json::from_value(value).unwrap();
+        assert_eq!(discussion.created_at, "2026-01-01T00:00:00Z");
     }
 
     #[test]
