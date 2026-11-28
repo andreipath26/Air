@@ -463,28 +463,25 @@ impl RootlessAdversarialRunner {
     }
 
     fn rustc_paths() -> std::io::Result<(std::path::PathBuf, std::path::PathBuf)> {
-        use std::io;
-        use std::path::PathBuf;
-        // Resolve the compiler from PATH without executing any caller-selected
-        // RUSTC wrapper outside the sandbox.
-        let requested_path = PathBuf::from("rustc");
-        let mut found = None;
-        for directory in std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()) {
-            let candidate = directory.join(&requested_path);
-            if candidate.is_file() {
-                found = Some(candidate);
-                break;
-            }
+        use std::{io, path::PathBuf};
+        // rustup proxies may be hardlinks to rustup, not the compiler itself.
+        // Ask the installed system toolchain for its sysroot using the same
+        // discovery procedure as the warm verifier; never run candidate code here.
+        let probe = std::process::Command::new("rustc")
+            .args(["--print", "sysroot"]).output()?;
+        if !probe.status.success() {
+            return Err(io::Error::new(io::ErrorKind::NotFound, "rustc sysroot discovery failed"));
         }
-        let rustc = std::fs::canonicalize(found.ok_or_else(|| {
-            io::Error::new(io::ErrorKind::NotFound, "rustc is not on PATH")
-        })?)?;
-        // Rust toolchains use <sysroot>/bin/rustc. Canonicalizing the executable
-        // resolves rustup shims and avoids probing an untrusted external command.
-        let sysroot = rustc.parent()
-            .and_then(|bin| bin.parent())
-            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "cannot infer rustc sysroot"))?;
-        let sysroot = std::fs::canonicalize(sysroot)?;
+        let root = std::str::from_utf8(&probe.stdout)
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?.trim();
+        if root.is_empty() {
+            return Err(io::Error::new(io::ErrorKind::InvalidData, "empty rustc sysroot"));
+        }
+        let sysroot = PathBuf::from(root).canonicalize()?;
+        let rustc = sysroot.join("bin").join("rustc").canonicalize()?;
+        if !rustc.is_file() {
+            return Err(io::Error::new(io::ErrorKind::NotFound, "missing real rustc binary"));
+        }
         Ok((rustc, sysroot))
     }
 
