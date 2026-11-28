@@ -209,6 +209,7 @@ pub fn run(args: &[String]) -> Result<()> {
             if raw.len()>65536{return Err("operation list too large".into())}
             let available:Vec<String>=serde_json::from_slice(&raw)?;
             let plan=air_core::program_ir::partial_escalation(&args[1],&available).ok_or("no missing operation to resolve")?;
+            if !args[4].to_ascii_lowercase().contains("qwen"){return Err("ir-resolve requires a Qwen model ID".into())}
             let (max_new_tokens,timeout)=openset_budget(&plan.prompt)?;
             let limits=air_slm::ResourceLimits{context_tokens:2048,max_new_tokens,..Default::default()};
             let backend=air_slm::OpenSetBackend::with_timeout(args[3].parse()?,&args[4],limits,std::time::Duration::from_secs(timeout))?;
