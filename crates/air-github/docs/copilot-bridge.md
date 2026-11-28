@@ -28,7 +28,7 @@ must implement these caller-defined routes:
 | --- | --- | --- |
 | Assign issue work | `POST /v1/copilot/assignments` | `{"job_id":"…","status":"queued"}` |
 | Create PR | `POST /v1/copilot/pull-requests` | `{"job_id":"…","status":"queued"}` |
-| Job status | `GET /v1/copilot/jobs/{job_id}` | `{"job_id":"…","status":"running"}` |
+| Job status | `GET /v1/copilot/repos/{owner}/{repo}/jobs/{job_id}` | `{"job_id":"…","status":"running"}` |
 
 The POST bodies include an `operation` name, `repository`, `base_ref` when
 provided or required, and `intent` plus `intent_metadata`. Create-PR requests
