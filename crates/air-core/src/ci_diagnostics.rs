@@ -50,11 +50,8 @@ fn clean_candidate(token: &str) -> Option<(String, Option<usize>)> {
 }
 
 fn path_and_line(line: &str) -> (Option<String>, Option<usize>) {
-    for token in line.split_whitespace() {
-        if let Some((path, line_number)) = clean_candidate(token) {
-            if language_for_path(&path).is_some() { return (Some(path), line_number); }
-        }
-    }
+    // GitHub annotations carry file and line as comma-separated attributes;
+    // parse those fields before the generic compiler path scanner.
     if let Some(index) = line.find("file=") {
         let rest = &line[index + "file=".len()..];
         let path = rest.split([',', ' ', ':']).next().unwrap_or("").to_owned();
@@ -62,6 +59,11 @@ fn path_and_line(line: &str) -> (Option<String>, Option<usize>) {
             .and_then(|tail| tail.split(|c: char| !c.is_ascii_digit()).next())
             .and_then(|number| number.parse().ok());
         if language_for_path(&path).is_some() { return (Some(path), line_number); }
+    }
+    for token in line.split_whitespace() {
+        if let Some((path, line_number)) = clean_candidate(token) {
+            if language_for_path(&path).is_some() { return (Some(path, line_number)); }
+        }
     }
     (None, None)
 }
