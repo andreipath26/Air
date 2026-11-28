@@ -11,6 +11,8 @@ pub mod policy;
 pub mod projects;
 pub mod pull_requests;
 pub mod repos;
+pub mod capabilities;
+pub mod stdio;
 
 pub use auth::{AuthToken, TokenSource};
 pub use client::GitHubClient;

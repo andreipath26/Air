@@ -14,6 +14,8 @@ pub enum ApiError {
     GraphQl(String),
     Decode(serde_json::Error),
     GhCli(String),
+    Stdio(String),
+    JsonRpc(String),
 }
 
 impl fmt::Display for ApiError {
@@ -30,6 +32,8 @@ impl fmt::Display for ApiError {
             Self::GraphQl(message) => write!(f, "GitHub GraphQL returned errors: {message}"),
             Self::Decode(error) => write!(f, "GitHub response could not be decoded: {error}"),
             Self::GhCli(message) => write!(f, "could not obtain token from gh: {message}"),
+            Self::Stdio(message) => write!(f, "GitHub MCP stdio failed: {message}"),
+            Self::JsonRpc(message) => write!(f, "GitHub MCP JSON-RPC error: {message}"),
         }
     }
 }
