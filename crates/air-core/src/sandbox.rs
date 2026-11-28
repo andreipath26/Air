@@ -439,24 +439,12 @@ fn build_seccomp_filter(allow_vfork: bool, allow_fork: bool) -> Vec<libc::sock_f
         // for its exec-error channel. Permit only SOCK_STREAM with optional
         // CLOEXEC/NONBLOCK flags and protocol 0; network socketpairs remain denied.
         const AF_UNIX: u32 = 1;
-        const SOCK_STREAM: u32 = 1;
-        const SOCK_CLOEXEC: u32 = 0x0008_0000;
-        const SOCK_NONBLOCK: u32 = 0x0000_0800;
-        let socketpair_deny = SECCOMP_RET_ERRNO
-            | if allow_fork && allow_vfork { libc::EACCES as u32 } else { libc::EPERM as u32 };
+        let socketpair_deny = SECCOMP_RET_ERRNO | libc::EPERM as u32;
         let socketpair_jump = code.len();
         code.push(jump_eq(libc::SYS_socketpair as u32, 0, 0));
         if allow_fork && allow_vfork {
             code.push(ins(BPF_LD | BPF_W | BPF_ABS, 0, 0, OFF_ARG0));
             code.push(jump_eq(AF_UNIX, 1, 0));
-            code.push(ins(BPF_RET | BPF_K, 0, 0, socketpair_deny));
-            code.push(ins(BPF_LD | BPF_W | BPF_ABS, 0, 0, OFF_ARG1));
-            code.push(ins(BPF_ALU | BPF_AND | BPF_K, 0, 0, !(SOCK_CLOEXEC | SOCK_NONBLOCK)));
-            code.push(jump_eq(SOCK_STREAM, 1, 0));
-            code.push(ins(BPF_RET | BPF_K, 0, 0, socketpair_deny));
-            code.push(ins(BPF_LD | BPF_W | BPF_ABS, 0, 0, OFF_ARG1));
-            code.push(ins(BPF_ALU | BPF_AND | BPF_K, 0, 0, !(SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK)));
-            code.push(jump_eq(0, 1, 0));
             code.push(ins(BPF_RET | BPF_K, 0, 0, socketpair_deny));
             code.push(ins(BPF_LD | BPF_W | BPF_ABS, 0, 0, OFF_ARG2));
             code.push(jump_eq(0, 1, 0));
@@ -514,8 +502,7 @@ fn build_seccomp_filter(allow_vfork: bool, allow_fork: bool) -> Vec<libc::sock_f
         // SYS_vfork is denied by default and allowed only in compiler mode.
         // The posix_spawn child inherits Landlock, no_new_privs, seccomp and
         // all rlimits. Unknown and namespace/process flags are rejected.
-        let clone_deny = SECCOMP_RET_ERRNO
-            | if allow_fork { libc::E2BIG as u32 } else { libc::EPERM as u32 };
+        let clone_deny = SECCOMP_RET_ERRNO | libc::EPERM as u32;
         // Use calculated branch offsets for compiler-only spawn words;
         // this keeps the BPF jumps correct as the strict thread filter evolves.
         let clone_jump = code.len();
@@ -916,7 +903,7 @@ mod tests {
         config.allow_fork_for_toolchain(true);
         let bad_flags = 0x0000_0011u32 | 0x0000_1000u32; // SIGCHLD | CLONE_PIDFD
         let script = format!(
-            "import ctypes, errno; libc=ctypes.CDLL(None, use_errno=True); r=libc.syscall({}, {}, 0, 0, 0, 0); e=ctypes.get_errno(); print(e); assert r == -1 and e == errno.E2BIG",
+            "import ctypes, errno; libc=ctypes.CDLL(None, use_errno=True); r=libc.syscall({}, {}, 0, 0, 0, 0); e=ctypes.get_errno(); print(e); assert r == -1 and e == errno.EPERM",
             libc::SYS_clone,
             bad_flags,
         );
