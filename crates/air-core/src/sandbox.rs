@@ -443,7 +443,7 @@ fn build_seccomp_filter(allow_vfork: bool, allow_fork: bool) -> Vec<libc::sock_f
         const SOCK_CLOEXEC: u32 = 0x0008_0000;
         const SOCK_NONBLOCK: u32 = 0x0000_0800;
         let socketpair_deny = SECCOMP_RET_ERRNO
-            | if allow_fork && allow_vfork { libc::E2BIG as u32 } else { libc::EPERM as u32 };
+            | if allow_fork && allow_vfork { libc::EACCES as u32 } else { libc::EPERM as u32 };
         let socketpair_jump = code.len();
         code.push(jump_eq(libc::SYS_socketpair as u32, 0, 0));
         if allow_fork && allow_vfork {
@@ -514,7 +514,8 @@ fn build_seccomp_filter(allow_vfork: bool, allow_fork: bool) -> Vec<libc::sock_f
         // SYS_vfork is denied by default and allowed only in compiler mode.
         // The posix_spawn child inherits Landlock, no_new_privs, seccomp and
         // all rlimits. Unknown and namespace/process flags are rejected.
-        let clone_deny = SECCOMP_RET_ERRNO | libc::EPERM as u32;
+        let clone_deny = SECCOMP_RET_ERRNO
+            | if allow_fork { libc::E2BIG as u32 } else { libc::EPERM as u32 };
         // Use calculated branch offsets for compiler-only spawn words;
         // this keeps the BPF jumps correct as the strict thread filter evolves.
         let clone_jump = code.len();
@@ -1022,7 +1023,7 @@ left.close(); right.close()
 try:
     socket.socketpair(socket.AF_INET, socket.SOCK_STREAM)
 except OSError as error:
-    assert error.errno == errno.E2BIG, error
+    assert error.errno == errno.EACCES, error
 else:
     raise AssertionError('compiler profile allowed AF_INET socketpair')
 print('SANDBOX_SOCKETPAIR_SCOPE=pass')"#;
