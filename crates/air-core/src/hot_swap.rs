@@ -75,6 +75,22 @@ pub struct CompileOutcome {
 }
 
 #[derive(Debug, Clone)]
+pub struct TestRunOutcome {
+    pub compiled: bool,
+    pub passed: bool,
+    pub compile_elapsed: Duration,
+    pub execution_elapsed: Option<Duration>,
+    pub diagnostics: Vec<CompilerDiagnostic>,
+    pub compile_stdout: String,
+    pub compile_stderr: String,
+    pub execution_stdout: String,
+    pub execution_stderr: String,
+    pub timed_out: bool,
+    pub compile_enforcement: EnforcementReport,
+    pub execution_enforcement: Option<EnforcementReport>,
+}
+
+#[derive(Debug, Clone)]
 struct CacheEntry {
     success: bool,
     artifact: Option<PathBuf>,
@@ -94,6 +110,7 @@ struct CompileCache {
 
 pub struct WarmRustVerifier {
     scratch: PathBuf,
+    exec_scratch: PathBuf,
     deps_dir: PathBuf,
     externs: Vec<(String, PathBuf)>,
     rustc_program: PathBuf,
@@ -107,6 +124,21 @@ pub struct WarmRustVerifier {
 
 static PREPARED_WORKSPACES: OnceLock<Mutex<HashSet<PathBuf>>> = OnceLock::new();
 static NEXT_VERIFIER_ID: AtomicU64 = AtomicU64::new(0);
+
+
+fn allow_rustc_read_paths(config: &mut SandboxConfig) {
+    if let Some(home) = std::env::var_os("HOME") {
+        let home = PathBuf::from(home);
+        config.allow_readonly_path(home.join(".rustup"));
+        config.allow_readonly_path(home.join(".cargo"));
+    }
+    if let Some(rustup_home) = std::env::var_os("RUSTUP_HOME") {
+        config.allow_readonly_path(PathBuf::from(rustup_home));
+    }
+    if let Some(cargo_home) = std::env::var_os("CARGO_HOME") {
+        config.allow_readonly_path(PathBuf::from(cargo_home));
+    }
+}
 
 impl WarmRustVerifier {
     /// Prepare workspace rlibs once, then keep direct rustc invocations warm.
@@ -147,9 +179,11 @@ impl WarmRustVerifier {
         let deps_dir = deps_dir.as_ref().canonicalize()?;
         let externs = discover_rlibs(&deps_dir)?;
         let scratch = select_scratch_workspace()?;
+        let exec_scratch = select_exec_scratch_workspace()?;
         let toolchain = discover_rustc_toolchain()?;
         Ok(Self {
             scratch,
+            exec_scratch,
             deps_dir,
             externs,
             rustc_program: toolchain.program,
@@ -218,7 +252,6 @@ impl WarmRustVerifier {
 
         let mut sandbox = SandboxConfig::new(self.scratch.clone());
         sandbox.allow_readonly_path(self.deps_dir.clone());
-        sandbox.allow_readonly_path(self.rustc_program.clone());
         if let Some(parent) = self.rustc_program.parent() {
             sandbox.allow_readonly_path(parent.to_path_buf());
         }
@@ -230,6 +263,9 @@ impl WarmRustVerifier {
         sandbox.file_size_bytes = 16 * 1024 * 1024;
         sandbox.wall_timeout = Duration::from_secs(10);
         sandbox.max_output_bytes = 1024 * 1024;
+        allow_rustc_read_paths(&mut sandbox);
+        sandbox.allow_vfork_for_toolchain(true);
+        sandbox.allow_fork_for_toolchain(true);
         let execution = run_sandboxed(&self.rustc_program, &args, &sandbox)
             .map_err(HotSwapError::SandboxLaunch)?;
         let _ = fs::remove_file(&source_path);
@@ -251,6 +287,116 @@ impl WarmRustVerifier {
         let result = outcome(entry.clone(), false, started.elapsed());
         self.insert_cache(key, entry)?;
         Ok(result)
+    }
+
+    /// Compile and execute a Rust test harness. The compiler receives the
+    /// narrowly scoped toolchain process permissions; the generated test binary
+    /// runs with a fresh strict sandbox configuration.
+    pub fn verify_test_source(&self, source: &str) -> Result<TestRunOutcome, HotSwapError> {
+        if source.len() > MAX_SOURCE_BYTES {
+            return Err(HotSwapError::SourceTooLarge);
+        }
+        let id = self.sequence.fetch_add(1, Ordering::Relaxed);
+        let stem = format!("candidate-test-{}-{}-{id}", std::process::id(), self.instance_id);
+        let source_path = self.exec_scratch.join(format!("{stem}.rs"));
+        let binary_path = self.exec_scratch.join(stem);
+        fs::write(&source_path, source)?;
+
+        let mut args = vec![
+            OsString::from("--edition"),
+            OsString::from(&self.edition),
+            OsString::from("--test"),
+            OsString::from("--crate-name"),
+            OsString::from(format!("air_test_{}_{}", self.instance_id, id)),
+            OsString::from("--error-format=json"),
+            OsString::from("-L"),
+            OsString::from(format!("dependency={}", self.deps_dir.display())),
+        ];
+        if let Some(sysroot) = &self.rustc_sysroot {
+            args.push(OsString::from("--sysroot"));
+            args.push(sysroot.as_os_str().to_owned());
+        }
+        for (name, path) in &self.externs {
+            args.push(OsString::from("--extern"));
+            args.push(OsString::from(format!("{name}={}", path.display())));
+        }
+        args.push(OsString::from("-o"));
+        args.push(binary_path.as_os_str().to_owned());
+        args.push(source_path.as_os_str().to_owned());
+
+        let compile_started = Instant::now();
+        let mut compiler = SandboxConfig::new(self.exec_scratch.clone());
+        compiler.allow_readonly_path(self.deps_dir.clone());
+        if let Some(parent) = self.rustc_program.parent() {
+            compiler.allow_readonly_path(parent.to_path_buf());
+        }
+        if let Some(sysroot) = &self.rustc_sysroot {
+            compiler.allow_readonly_path(sysroot.clone());
+        }
+        compiler.cpu_seconds = 90;
+        compiler.address_space_bytes = 4 * 1024 * 1024 * 1024;
+        compiler.file_size_bytes = 128 * 1024 * 1024;
+        compiler.wall_timeout = Duration::from_secs(120);
+        compiler.max_output_bytes = 1024 * 1024;
+        allow_rustc_read_paths(&mut compiler);
+        compiler.allow_vfork_for_toolchain(true);
+        compiler.allow_fork_for_toolchain(true);
+        let compile = run_sandboxed(&self.rustc_program, &args, &compiler)
+            .map_err(HotSwapError::SandboxLaunch)?;
+        let compile_elapsed = compile_started.elapsed();
+        let _ = fs::remove_file(&source_path);
+        let compile_stdout = String::from_utf8_lossy(&compile.stdout).into_owned();
+        let compile_stderr = String::from_utf8_lossy(&compile.stderr).into_owned();
+        let diagnostic_stream = format!("{compile_stdout}\n{compile_stderr}");
+        let compiled = compile.status.success() && !compile.timed_out && binary_path.is_file();
+        let diagnostics = parse_json_diagnostics(&diagnostic_stream);
+
+        if !compiled {
+            let _ = fs::remove_file(&binary_path);
+            return Ok(TestRunOutcome {
+                compiled: false,
+                passed: false,
+                compile_elapsed,
+                execution_elapsed: None,
+                diagnostics,
+                compile_stdout,
+                compile_stderr,
+                execution_stdout: String::new(),
+                execution_stderr: String::new(),
+                timed_out: compile.timed_out,
+                compile_enforcement: compile.enforcement,
+                execution_enforcement: None,
+            });
+        }
+
+        // A fresh config keeps fork/vfork disabled for generated code.
+        let mut runtime = SandboxConfig::new(self.exec_scratch.clone());
+        runtime.cpu_seconds = 5;
+        runtime.address_space_bytes = 1024 * 1024 * 1024;
+        runtime.file_size_bytes = 16 * 1024 * 1024;
+        runtime.wall_timeout = Duration::from_secs(10);
+        runtime.max_output_bytes = 1024 * 1024;
+        let run_started = Instant::now();
+        let execution = run_sandboxed(&binary_path, &[OsString::from("--test-threads=1")], &runtime)
+            .map_err(HotSwapError::SandboxLaunch)?;
+        let execution_elapsed = run_started.elapsed();
+        let _ = fs::remove_file(&binary_path);
+        let execution_stdout = String::from_utf8_lossy(&execution.stdout).into_owned();
+        let execution_stderr = String::from_utf8_lossy(&execution.stderr).into_owned();
+        Ok(TestRunOutcome {
+            compiled: true,
+            passed: execution.status.success() && !execution.timed_out,
+            compile_elapsed,
+            execution_elapsed: Some(execution_elapsed),
+            diagnostics,
+            compile_stdout,
+            compile_stderr,
+            execution_stdout,
+            execution_stderr,
+            timed_out: compile.timed_out || execution.timed_out,
+            compile_enforcement: compile.enforcement,
+            execution_enforcement: Some(execution.enforcement),
+        })
     }
 
     fn insert_cache(&self, key: [u8; 32], entry: CacheEntry) -> Result<(), HotSwapError> {
@@ -475,6 +621,69 @@ fn select_scratch_workspace() -> Result<PathBuf, HotSwapError> {
     })))
 }
 
+
+/// Select a private scratch directory on an executable filesystem. /dev/shm
+/// remains the preferred location for metadata; linked test binaries need exec.
+fn select_exec_scratch_workspace() -> Result<PathBuf, HotSwapError> {
+    let override_path = std::env::var_os("AIR_VERIFY_EXEC_ROOT").map(PathBuf::from);
+    let candidates = override_path.into_iter().chain([
+        PathBuf::from("/tmp/air-verify-exec"),
+        std::env::temp_dir().join("air-verify-exec"),
+    ]);
+    let mut last_error = None;
+    for path in candidates {
+        match fs::create_dir_all(&path) {
+            Ok(()) => {
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    if let Err(error) = fs::set_permissions(&path, fs::Permissions::from_mode(0o700)) {
+                        last_error = Some(error);
+                        continue;
+                    }
+                }
+                let canonical = match path.canonicalize() {
+                    Ok(path) => path,
+                    Err(error) => { last_error = Some(error); continue; }
+                };
+                if exec_probe_succeeds(&canonical) {
+                    return Ok(canonical);
+                }
+                last_error = Some(std::io::Error::new(
+                    std::io::ErrorKind::PermissionDenied,
+                    format!("filesystem is not executable: {}", canonical.display()),
+                ));
+            }
+            Err(error) => last_error = Some(error),
+        }
+    }
+    Err(HotSwapError::Io(last_error.unwrap_or_else(|| {
+        std::io::Error::new(std::io::ErrorKind::NotFound, "no executable scratch workspace candidate")
+    })))
+}
+
+#[cfg(unix)]
+fn exec_probe_succeeds(directory: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    let id = NEXT_VERIFIER_ID.fetch_add(1, Ordering::Relaxed);
+    let probe = directory.join(format!(".air-exec-probe-{}-{id}", std::process::id()));
+    if fs::write(&probe, "#!/bin/sh\nexit 0\n").is_err() {
+        return false;
+    }
+    if fs::set_permissions(&probe, fs::Permissions::from_mode(0o700)).is_err() {
+        let _ = fs::remove_file(&probe);
+        return false;
+    }
+    let executable = Command::new(&probe).status().is_ok_and(|status| status.success());
+    let _ = fs::remove_file(&probe);
+    executable
+}
+
+#[cfg(not(unix))]
+fn exec_probe_succeeds(_directory: &Path) -> bool {
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -515,12 +724,229 @@ mod tests {
         ).expect("use Cargo's already built dependency artifacts")
     }
 
+
+    #[test]
+    fn rustc_sandbox_launch_matrix() {
+        let verifier = verifier();
+        let requested = std::env::var_os("RUSTC").unwrap_or_else(|| OsString::from("rustc"));
+        let baseline_root = std::env::temp_dir().join(format!("air-rootless-sandbox-{}-hotswap-matrix", std::process::id()));
+        let baseline_scratch = baseline_root.join("scratch");
+        let _ = fs::remove_dir_all(&baseline_root);
+        fs::create_dir_all(&baseline_scratch).unwrap();
+
+        let env_snapshot = [
+            "RUSTC", "PATH", "HOME", "CARGO_HOME", "RUSTUP_HOME",
+            "LD_LIBRARY_PATH", "RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS", "TMPDIR",
+        ].map(|key| format!("{key}={:?}", std::env::var_os(key)));
+        println!("HOT_SWAP_MATRIX env={:?} resolved_rustc={:?} sysroot={:?} deps={:?}",
+            env_snapshot, verifier.rustc_program, verifier.rustc_sysroot, verifier.deps_dir);
+
+        let make_config = |scratch: &Path, address_space: u64, file_size: u64, full_paths: bool| {
+            let mut config = SandboxConfig::new(scratch);
+            config.cpu_seconds = 90;
+            config.address_space_bytes = address_space;
+            config.file_size_bytes = file_size;
+            config.wall_timeout = Duration::from_secs(120);
+            config.max_output_bytes = 1024 * 1024;
+            allow_rustc_read_paths(&mut config);
+            if full_paths {
+                config.allow_readonly_path(verifier.deps_dir.clone());
+                if let Some(parent) = verifier.rustc_program.parent() {
+                    config.allow_readonly_path(parent.to_path_buf());
+                }
+                if let Some(sysroot) = &verifier.rustc_sysroot {
+                    config.allow_readonly_path(sysroot.clone());
+                }
+            }
+            config.allow_vfork_for_toolchain(true);
+            config.allow_fork_for_toolchain(true);
+            config
+        };
+        let log_run = |label: &str, program: &OsStr, args: &[OsString], config: &SandboxConfig| {
+            match run_sandboxed(program, args, config) {
+                Ok(output) => {
+                    println!("HOT_SWAP_MATRIX label={} program={:?} args={:?} status={:?} stdout={:?} stderr={:?} enforcement={:?}",
+                        label, program, args, output.status, output.stdout, output.stderr, output.enforcement);
+                    output.status.success()
+                }
+                Err(error) => {
+                    println!("HOT_SWAP_MATRIX label={} program={:?} args={:?} spawn_error={:?}", label, program, args, error);
+                    false
+                }
+            }
+        };
+
+        let baseline_high = make_config(&baseline_scratch, 4 * 1024 * 1024 * 1024, 128 * 1024 * 1024, false);
+        let baseline_low = make_config(&baseline_scratch, 1024 * 1024 * 1024, 16 * 1024 * 1024, false);
+        let current_high = make_config(&verifier.exec_scratch, 4 * 1024 * 1024 * 1024, 128 * 1024 * 1024, true);
+        let current_low = make_config(&verifier.scratch, 1024 * 1024 * 1024, 16 * 1024 * 1024, true);
+        let baseline_full_high = make_config(&baseline_scratch, 4 * 1024 * 1024 * 1024, 128 * 1024 * 1024, true);
+        println!("HOT_SWAP_MATRIX scratch baseline={:?} current_exec={:?} current_meta={:?}",
+            baseline_scratch.canonicalize(), verifier.exec_scratch.canonicalize(), verifier.scratch.canonicalize());
+
+        let version = [OsString::from("--version")];
+        let cc = resolve_executable(OsStr::new("cc")).unwrap_or_else(|| PathBuf::from("cc"));
+        let baseline_version_ok = log_run("baseline_requested_version_4g128", &requested, &version, &baseline_high);
+        let baseline_resolved_ok = log_run("baseline_resolved_version_4g128", verifier.rustc_program.as_os_str(), &version, &baseline_high);
+        let current_requested_ok = log_run("current_requested_version_4g128", &requested, &version, &current_high);
+        let current_resolved_ok = log_run("current_resolved_version_4g128", verifier.rustc_program.as_os_str(), &version, &current_high);
+        let baseline_cc_ok = log_run("baseline_cc_version", cc.as_os_str(), &version, &baseline_high);
+        for (label, path) in [
+            ("deps_dir", verifier.deps_dir.as_path()),
+            ("rustc_program_file", verifier.rustc_program.as_path()),
+            ("rustc_parent_dir", verifier.rustc_program.parent().unwrap()),
+            ("sysroot_dir", verifier.rustc_sysroot.as_ref().unwrap().as_path()),
+        ] {
+            let mut one_path = make_config(&baseline_scratch, 4 * 1024 * 1024 * 1024, 128 * 1024 * 1024, false);
+            one_path.allow_readonly_path(path.to_path_buf());
+            let label = format!("one_readonly_path_{label}");
+            let _ = log_run(&label, verifier.rustc_program.as_os_str(), &version, &one_path);
+        }
+        let _ = log_run("current_resolved_version_1g16", verifier.rustc_program.as_os_str(), &version, &current_low);
+
+        let metadata_path = baseline_scratch.join("matrix-meta.rmeta");
+        let metadata_source = baseline_scratch.join("matrix-meta.rs");
+        fs::write(&metadata_source, "pub fn matrix_answer() -> u8 { 42 }").unwrap();
+        let mut progressive = vec![
+            OsString::from("--edition=2021"),
+            OsString::from("--crate-type=lib"),
+            OsString::from("--crate-name"), OsString::from("air_matrix_meta"),
+            OsString::from("--emit=metadata"),
+            OsString::from("-o"), metadata_path.as_os_str().to_owned(),
+            metadata_source.as_os_str().to_owned(),
+        ];
+        let _ = log_run("metadata_minimal_requested_4g128", &requested, &progressive, &baseline_high);
+        progressive.push(OsString::from("--error-format=json"));
+        let _ = log_run("metadata_plus_error_format_requested_4g128", &requested, &progressive, &baseline_high);
+        progressive.push(OsString::from("-L"));
+        progressive.push(OsString::from(format!("dependency={}", verifier.deps_dir.display())));
+        let _ = log_run("metadata_plus_L_requested_4g128", &requested, &progressive, &baseline_high);
+        if let Some(sysroot) = &verifier.rustc_sysroot {
+            progressive.push(OsString::from("--sysroot"));
+            progressive.push(sysroot.as_os_str().to_owned());
+        }
+        let _ = log_run("metadata_plus_sysroot_requested_4g128", &requested, &progressive, &baseline_high);
+        for (name, path) in &verifier.externs {
+            progressive.push(OsString::from("--extern"));
+            progressive.push(OsString::from(format!("{name}={}", path.display())));
+            let label = format!("metadata_plus_extern_{name}_requested_4g128");
+            if !log_run(&label, &requested, &progressive, &baseline_high) {
+                break;
+            }
+        }
+
+        let mut exact_metadata = vec![
+            OsString::from("--edition"), OsString::from(&verifier.edition),
+            OsString::from("--crate-type=lib"),
+            OsString::from("--crate-name"), OsString::from("air_verify_matrix"),
+            OsString::from("--error-format=json"),
+            OsString::from("--emit=metadata"),
+            OsString::from("-L"),
+            OsString::from(format!("dependency={}", verifier.deps_dir.display())),
+        ];
+        if let Some(sysroot) = &verifier.rustc_sysroot {
+            exact_metadata.push(OsString::from("--sysroot"));
+            exact_metadata.push(sysroot.as_os_str().to_owned());
+        }
+        for (name, path) in &verifier.externs {
+            exact_metadata.push(OsString::from("--extern"));
+            exact_metadata.push(OsString::from(format!("{name}={}", path.display())));
+        }
+        exact_metadata.push(OsString::from("-o"));
+        exact_metadata.push(baseline_scratch.join("exact-meta.rmeta").into_os_string());
+        exact_metadata.push(metadata_source.as_os_str().to_owned());
+        let _ = log_run("exact_metadata_resolved_4g128_baseline_paths_only", verifier.rustc_program.as_os_str(), &exact_metadata, &baseline_high);
+        let _ = log_run("exact_metadata_resolved_4g128_fullpaths", verifier.rustc_program.as_os_str(), &exact_metadata, &baseline_full_high);
+        let _ = log_run("exact_metadata_resolved_4g128_current_fullpaths", verifier.rustc_program.as_os_str(), &exact_metadata, &current_high);
+        let _ = log_run("exact_metadata_resolved_1g16", verifier.rustc_program.as_os_str(), &exact_metadata, &baseline_low);
+        let _ = log_run("exact_metadata_resolved_current_1g16", verifier.rustc_program.as_os_str(), &exact_metadata, &current_low);
+        let actual_source = baseline_scratch.join("actual-meta.rs");
+        fs::write(&actual_source, "pub fn answer() -> u8 { hot_swap_test_dep::answer() }").unwrap();
+        let mut actual_metadata = exact_metadata.clone();
+        actual_metadata.pop();
+        actual_metadata.push(actual_source.as_os_str().to_owned());
+        let _ = log_run("actual_candidate_resolved_4g128", verifier.rustc_program.as_os_str(), &actual_metadata, &baseline_full_high);
+        let _ = log_run("actual_candidate_resolved_1g16", verifier.rustc_program.as_os_str(), &actual_metadata, &current_low);
+
+        let test_source = baseline_scratch.join("matrix-test.rs");
+        fs::write(&test_source, "#[test] fn matrix_test() { assert_eq!(2 + 2, 4); }").unwrap();
+        let test_binary = baseline_scratch.join("matrix-test");
+        let test_args = [
+            OsString::from("--edition"), OsString::from(&verifier.edition),
+            OsString::from("--test"),
+            OsString::from("--crate-name"), OsString::from("air_test_matrix"),
+            OsString::from("--error-format=json"),
+            OsString::from("-L"), OsString::from(format!("dependency={}", verifier.deps_dir.display())),
+            OsString::from("--sysroot"), verifier.rustc_sysroot.as_ref().unwrap().as_os_str().to_owned(),
+            OsString::from("-o"), test_binary.into_os_string(),
+            test_source.clone().into_os_string(),
+        ];
+        let _ = log_run("test_harness_resolved_4g128", verifier.rustc_program.as_os_str(), &test_args, &baseline_high);
+        let _ = log_run("test_harness_resolved_4g128_fullpaths", verifier.rustc_program.as_os_str(), &test_args, &current_high);
+        let test_minimal_args = [OsString::from("--edition=2021"), OsString::from("--test"),
+            OsString::from("--crate-name"), OsString::from("air_test_matrix_minimal"),
+            test_source.clone().into_os_string(), OsString::from("-o"),
+            baseline_scratch.join("test-minimal").into_os_string()];
+        let _ = log_run("test_harness_minimal_requested_4g128", &requested, &test_minimal_args, &baseline_high);
+
+        let _ = fs::remove_dir_all(&baseline_root);
+        assert!(baseline_version_ok);
+        assert!(baseline_resolved_ok);
+        assert!(current_requested_ok);
+        assert!(current_resolved_ok);
+        assert!(baseline_cc_ok);
+    }
+
+    #[test]
+    fn generated_test_harness_runs_with_strict_sandbox() {
+        let verifier = verifier();
+        let result = verifier.verify_test_source(
+            "#[test] fn answer_is_correct() { assert_eq!(40 + 2, 42); }",
+        ).unwrap();
+        println!("HOT_SWAP_DEBUG_TEST compiled={} passed={} timed_out={} compile_stdout={:?} compile_stderr={:?} run_stdout={:?} run_stderr={:?}",
+            result.compiled, result.passed, result.timed_out, result.compile_stdout, result.compile_stderr,
+            result.execution_stdout, result.execution_stderr);
+        assert!(result.compiled);
+        assert!(result.passed);
+        assert_eq!(result.compile_enforcement.seccomp, Enforcement::Enforced);
+        assert_eq!(result.execution_enforcement.unwrap().seccomp, Enforcement::Enforced);
+        assert!(result.execution_stdout.contains("1 passed"));
+        println!(
+            "HOT_SWAP_TEST compiled=true passed=true compile_ms={} run_ms={}",
+            result.compile_elapsed.as_secs_f64() * 1000.0,
+            result.execution_elapsed.unwrap().as_secs_f64() * 1000.0,
+        );
+    }
+
+    #[test]
+    fn generated_test_harness_failure_is_reported() {
+        let verifier = verifier();
+        let result = verifier.verify_test_source(
+            "#[test] fn intentionally_fails() { assert_eq!(1, 2); }",
+        ).unwrap();
+        println!("HOT_SWAP_DEBUG_FAILTEST compiled={} passed={} compile_stderr={:?} run_stdout={:?} run_stderr={:?}",
+            result.compiled, result.passed, result.compile_stderr, result.execution_stdout, result.execution_stderr);
+        assert!(result.compiled);
+        assert!(!result.passed);
+        assert!(result.execution_stdout.contains("1 failed"));
+        assert_eq!(result.execution_enforcement.unwrap().seccomp, Enforcement::Enforced);
+    }
+
+    #[test]
+    fn executable_scratch_probe_selects_exec_capable_filesystem() {
+        let path = select_exec_scratch_workspace().unwrap();
+        assert!(path.is_absolute());
+        assert!(exec_probe_succeeds(&path));
+    }
+
     #[test]
     fn direct_rustc_compile_and_exact_retry_cache() {
         let verifier = verifier();
         let source = "pub fn answer() -> u8 { hot_swap_test_dep::answer() }";
         let first = verifier.verify_source(source).unwrap();
-        assert!(first.success, "{}", first.stderr);
+        println!("HOT_SWAP_DEBUG_METADATA success={} timed_out={} truncated={} stdout={:?} stderr={:?} diagnostics={:?}",
+            first.success, first.timed_out, first.output_truncated, first.stdout, first.stderr, first.diagnostics);
+        assert!(first.success);
         assert!(!first.cache_hit);
         assert!(!first.timed_out);
         assert!(!first.output_truncated);
@@ -529,7 +955,7 @@ mod tests {
         assert!(matches!(first.enforcement.landlock, Enforcement::Enforced | Enforcement::Unavailable));
         assert!(first.artifact.as_ref().is_some_and(|path| path.exists()));
         let second = verifier.verify_source(source).unwrap();
-        assert!(second.success, "{}", second.stderr);
+        assert!(second.success);
         assert!(second.cache_hit);
         assert!(second.elapsed <= first.elapsed || second.elapsed.as_millis() == 0);
         println!(
@@ -545,6 +971,8 @@ mod tests {
         let result = verifier
             .verify_source("pub fn broken() { let _: u32 = \"x\"; }")
             .unwrap();
+        println!("HOT_SWAP_DEBUG_DIAGNOSTIC success={} stdout={:?} stderr={:?} diagnostics={:?}",
+            result.success, result.stdout, result.stderr, result.diagnostics);
         assert!(!result.success);
         assert!(result.diagnostics.iter().any(|diagnostic| {
             diagnostic.code.as_deref() == Some("E0308")

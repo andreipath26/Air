@@ -26,7 +26,7 @@ impl fmt::Display for AstIndexError {
             Self::Io(e) => write!(f, "AST index I/O error: {e}"),
             Self::Archive(e) => write!(f, "AST index archive error: {e}"),
             Self::Json(e) => write!(f, "AST index JSON error: {e}"),
-            Self::InvalidLanguage => f.write_str("language must be rust or python"),
+            Self::InvalidLanguage => f.write_str("unsupported language for AST indexing"),
         }
     }
 }
@@ -44,7 +44,29 @@ fn identifier_after<'a>(line: &'a str, keyword: &str) -> Option<&'a str> {
 /// Extracts declaration signatures without parsing or retaining function bodies.
 /// This intentionally small scanner is deterministic and useful for prompt context.
 pub fn extract_signatures(language: &str, file: &str, source: &str) -> Result<Vec<AstSymbol>, AstIndexError> {
-    if language != "rust" && language != "python" { return Err(AstIndexError::InvalidLanguage); }
+    if matches!(language, "java" | "csharp" | "kotlin" | "swift") {
+        return crate::enterprise_languages::extract_for_index(language, file, source);
+    }
+    if let Some(grammar) = crate::polyglot::CodeLanguage::from_id(language) {
+        let parsed = crate::polyglot::parse(grammar, source).map_err(|_| AstIndexError::InvalidLanguage)?;
+        return Ok(parsed.symbols().into_iter().map(|s| AstSymbol { language: s.language, file: file.to_owned(), kind: s.kind, name: s.name, signature: if language == "python" { s.signature.trim_end_matches(':').trim_end().to_owned() } else { s.signature } }).collect());
+    }
+    if language != "python" {
+        let grammar = match language {
+            "rust" => crate::systems_language::SystemsLanguage::Rust,
+            "c" => crate::systems_language::SystemsLanguage::C,
+            "cpp" => crate::systems_language::SystemsLanguage::Cpp,
+            "go" => crate::systems_language::SystemsLanguage::Go,
+            "bash" => crate::systems_language::SystemsLanguage::Bash,
+            _ => return Err(AstIndexError::InvalidLanguage),
+        };
+        let symbols = crate::systems_language::extract_symbols(grammar, file, source)
+            .map_err(|_| AstIndexError::InvalidLanguage)?;
+        return Ok(symbols.into_iter().map(|symbol| AstSymbol {
+            language: symbol.language, file: symbol.file, kind: symbol.kind,
+            name: symbol.name, signature: symbol.signature,
+        }).collect());
+    }
     let mut symbols = Vec::new();
     for raw in source.lines() {
         let line = raw.trim();
@@ -103,6 +125,11 @@ impl AstSymbolIndex {
         let mut builder = ArchiveBuilder::new("air-ast-index");
         builder.add_language("rust")?;
         builder.add_language("python")?;
+        builder.add_language("c")?;
+        builder.add_language("cpp")?;
+        builder.add_language("go")?;
+        builder.add_language("bash")?;
+        for language in ["java", "csharp", "kotlin", "swift", "javascript", "typescript", "sql", "html", "css", "php"] { builder.add_language(language)?; }
         builder.add_section("symbols", "ast-symbol-index", &data)?;
         let archive = builder.finish()?;
         let path = path.as_ref();
@@ -144,7 +171,7 @@ mod tests {
 
     #[test]
     fn extracts_rust_and_python_public_signatures() {
-        let rust = extract_signatures("rust", "src/lib.rs", "pub struct Store {\npub trait Lookup {\nasync fn find(&self, key: &str) -> Option<Value> {\nenum State {").unwrap();
+        let rust = extract_signatures("rust", "src/lib.rs", "pub struct Store { value: i32 }\npub trait Lookup { async fn find(&self, key: &str) -> Option<String>; }\nenum State { Ready }\npub async fn run() {}").unwrap();
         assert_eq!(rust.len(), 4);
         assert!(rust.iter().any(|s| s.kind == "trait" && s.name == "Lookup"));
         let python = extract_signatures("python", "app.py", "class Store:\ndef find(key: str) -> str:\n    return key").unwrap();
@@ -153,10 +180,19 @@ mod tests {
     }
 
     #[test]
+    fn systems_grammars_are_indexed_by_the_public_ast_index() {
+        let mut index = AstSymbolIndex::default();
+        assert_eq!(index.update_file("c", "src/main.c", "int add(int a, int b) { return a+b; }").unwrap(), 1);
+        assert_eq!(index.update_file("go", "main.go", "package main\nfunc Run() {}").unwrap(), 1);
+        assert!(index.symbols().any(|symbol| symbol.language == "c" && symbol.name == "add"));
+        assert!(index.symbols().any(|symbol| symbol.language == "go" && symbol.name == "Run"));
+    }
+
+    #[test]
     fn updates_incrementally_and_ranks_matching_context() {
         let mut index = AstSymbolIndex::default();
         index.update_file("rust", "a.rs", "pub fn lookup(key: &str) -> bool {\n}").unwrap();
-        index.update_file("rust", "b.rs", "pub fn store(value: i32) {").unwrap();
+        index.update_file("rust", "b.rs", "pub fn store(value: i32) { let _ = value; }").unwrap();
         assert_eq!(index.matching_context("please lookup this key", 1).len(), 1);
         assert_eq!(index.update_file("rust", "a.rs", "// deleted declarations").unwrap(), 0);
         assert_eq!(index.symbols().count(), 1);

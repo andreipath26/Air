@@ -29,3 +29,12 @@ mod integration_tests {
         assert!(scores[0].fired);
     }
 }
+
+pub mod ambiguity;
+pub use ambiguity::{
+    assess_route, has_explicit_trigger, normalized_pair_entropy, AmbiguityAssessment,
+    AmbiguityError, AmbiguityThresholds, RoutingAction,
+};
+
+pub mod github_route;
+pub use github_route::{route_github_domain, route_languages, GithubDomain, Language, RouteCandidate};

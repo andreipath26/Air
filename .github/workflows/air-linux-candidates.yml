@@ -1,0 +1,37 @@
+name: AIR Linux distribution candidates
+on:
+  push:
+    branches: [feat/air-native-hybrid-cli]
+  pull_request:
+    paths: ['crates/air-cli/**', 'crates/air-core/**', 'crates/air-slm/**', 'crates/air-weights/**', '.github/workflows/air-linux-candidates.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      matrix:
+        mode: [native, hybrid]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build and test distribution
+        shell: bash
+        run: |
+          set -euo pipefail
+          features=()
+          if [[ "${{ matrix.mode }}" == hybrid ]]; then features=(--features hybrid); fi
+          cargo test -p air-cli "${features[@]}"
+          cargo build --release -p air-cli "${features[@]}"
+          target/release/air-cli coding --help
+          target/release/air-cli doctor
+          mkdir -p dist
+          cp target/release/air-cli "dist/air-${{ matrix.mode }}"
+          (cd dist && sha256sum "air-${{ matrix.mode }}" > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: air-linux-${{ matrix.mode }}-experimental
+          path: dist/
+          if-no-files-found: error
