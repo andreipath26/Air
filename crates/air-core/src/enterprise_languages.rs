@@ -105,7 +105,7 @@ fn declaration_kind(language: EnterpriseLanguage, node_kind: &str) -> Option<&'s
     }
 }
 
-fn find_name_node(node: Node<'_>) -> Option<Node<'_>> {
+fn find_name_node<'tree>(node: Node<'tree>) -> Option<Node<'tree>> {
     let mut cursor = node.walk();
     node.children(&mut cursor).find(|child| matches!(
         child.kind(), "identifier" | "type_identifier" | "simple_identifier" | "user_type"
