@@ -10,7 +10,7 @@ pub const MAX_COLLECTION: usize = 4_096;
 pub const MAX_NAME: usize = 64;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag="kind", rename_all="snake_case", deny_unknown_fields)]
+#[serde(tag="kind", content="value", rename_all="snake_case", deny_unknown_fields)]
 pub enum Value {
     Unit,
     Bool(bool),
@@ -133,7 +133,7 @@ fn run_steps(body:&[Statement],vars:&mut HashMap<String,Value>,events:&mut Vec<V
     for statement in body {
         *steps+=1;if *steps>MAX_STEPS{return Err("execution step budget exceeded".into())}
         match statement {
-            Statement::Assign{name,value}=>{vars.insert(name.clone(),eval(value,vars,steps,depth+1)?);}
+            Statement::Assign{name,value}=>{let evaluated=eval(value,vars,steps,depth+1)?;vars.insert(name.clone(),evaluated);}
             Statement::Emit{value}=>{events.push(eval(value,vars,steps,depth+1)?);if events.len()>MAX_COLLECTION{return Err("event bound".into())}}
             Statement::If{condition,then_steps,else_steps}=>{if truth(eval(condition,vars,steps,depth+1)?)?{run_steps(then_steps,vars,events,steps,depth+1,caps)?}else{run_steps(else_steps,vars,events,steps,depth+1,caps)?}}
             Statement::Repeat{count,body}=>{if *count as usize>MAX_COLLECTION{return Err("loop bound".into())}for _ in 0..*count{run_steps(body,vars,events,steps,depth+1,caps)?}}
@@ -182,9 +182,9 @@ impl StateMachine{
         let states:std::collections::BTreeSet<_>=self.states.iter().collect();if states.len()!=self.states.len()||!states.contains(&&self.initial)||self.states.len()>128||self.transitions.len()>1024{return Err("invalid state machine bounds".into())}
         for t in &self.transitions{if !states.contains(&&t.from)||!states.contains(&&t.to)||!valid_name(&t.event){return Err("invalid transition".into())}}Ok(())
     }
-    pub fn dispatch(&self,current:&MachineState,event:&str,caps:&CapabilityRegistry)->Result<Option<MachineState>>{
+    pub fn dispatch(&self,current:&MachineState,event:&str)->Result<Option<MachineState>>{
         self.validate()?;let candidates:Vec<_>=self.transitions.iter().filter(|t|t.from==current.state&&t.event==event).collect();let mut selected=None;
-        for t in candidates{let mut vars:HashMap<String,Value>=current.variables.clone().into_iter().collect();let matches=if let Some(g)=&t.when{truth(eval(g,&mut vars,&mut 0,0)?)?}else{true};if matches{if selected.is_some(){return Err("ambiguous state transition".into())}selected=Some((t,vars));}}
+        for t in candidates{let mut vars:HashMap<String,Value>=current.variables.clone().into_iter().collect();let mut steps=0;let matches=if let Some(g)=&t.when{truth(eval(g,&mut vars,&mut steps,0)?)?}else{true};if matches{if selected.is_some(){return Err("ambiguous state transition".into())}selected=Some((t,vars));}}
         let Some((t,mut vars))=selected else{return Ok(None)};for (name,expr) in &t.assignments{let value=eval(expr,&mut vars,&mut 0,0)?;vars.insert(name.clone(),value);}
         let _=caps;Ok(Some(MachineState{state:t.to.clone(),variables:vars.into_iter().collect()}))
     }
