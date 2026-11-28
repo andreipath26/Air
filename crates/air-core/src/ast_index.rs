@@ -26,7 +26,7 @@ impl fmt::Display for AstIndexError {
             Self::Io(e) => write!(f, "AST index I/O error: {e}"),
             Self::Archive(e) => write!(f, "AST index archive error: {e}"),
             Self::Json(e) => write!(f, "AST index JSON error: {e}"),
-            Self::InvalidLanguage => f.write_str("language must be rust or python"),
+            Self::InvalidLanguage => f.write_str("unsupported language for AST indexing"),
         }
     }
 }
@@ -44,7 +44,7 @@ fn identifier_after<'a>(line: &'a str, keyword: &str) -> Option<&'a str> {
 /// Extracts declaration signatures without parsing or retaining function bodies.
 /// This intentionally small scanner is deterministic and useful for prompt context.
 pub fn extract_signatures(language: &str, file: &str, source: &str) -> Result<Vec<AstSymbol>, AstIndexError> {
-    if language != "rust" && language != "python" { return Err(AstIndexError::InvalidLanguage); }
+    if !matches!(language, "rust" | "python") { return crate::enterprise_languages::extract_for_index(language, file, source); }
     let mut symbols = Vec::new();
     for raw in source.lines() {
         let line = raw.trim();
@@ -103,6 +103,10 @@ impl AstSymbolIndex {
         let mut builder = ArchiveBuilder::new("air-ast-index");
         builder.add_language("rust")?;
         builder.add_language("python")?;
+        builder.add_language("java")?;
+        builder.add_language("csharp")?;
+        builder.add_language("kotlin")?;
+        builder.add_language("swift")?;
         builder.add_section("symbols", "ast-symbol-index", &data)?;
         let archive = builder.finish()?;
         let path = path.as_ref();
