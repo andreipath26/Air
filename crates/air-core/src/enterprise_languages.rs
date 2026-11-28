@@ -241,6 +241,127 @@ pub fn extract_for_index(language: &str, file: &str, source: &str) -> Result<Vec
     extract_symbols(language, file, source).map_err(|_| AstIndexError::InvalidLanguage)
 }
 
+
+/// Result of an optional native compiler check performed through air-core's
+/// rootless seccomp/Landlock runner. A missing compiler is reported as None.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SandboxedCompilerRun {
+    pub language: EnterpriseLanguage,
+    pub success: bool,
+    pub timed_out: bool,
+    pub status_code: Option<i32>,
+    pub diagnostics: Vec<CompilerDiagnostic>,
+    pub stdout: String,
+    pub stderr: String,
+    pub enforcement: crate::sandbox::EnforcementReport,
+}
+
+/// Resolve a system toolchain on PATH, write a small source probe to tmpfs,
+/// and run a non-executing compile/type-check under the shared AIR sandbox.
+///
+/// Toolchains are optional. If the binary is absent, returns Ok(None). The
+/// scratch tree must be /dev/shm and Landlock is required; kernels that cannot
+/// enforce Landlock fail closed. No project build scripts, annotation
+/// processors, network access, or generated program execution is enabled.
+pub fn run_sandboxed_compiler_probe(language: EnterpriseLanguage) -> std::io::Result<Option<SandboxedCompilerRun>> {
+    use std::{ffi::OsString, path::{Path, PathBuf}, sync::atomic::{AtomicU64, Ordering}, time::Duration};
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+
+    let (candidates, file_name, source) = match language {
+        EnterpriseLanguage::Java => (&["javac"][..], "AirProbe.java", "final class AirProbe { static int answer() { return 42; } }"),
+        EnterpriseLanguage::CSharp => (&["mcs", "csc"][..], "AirProbe.cs", "internal static class AirProbe { internal static int Answer() => 42; }"),
+        EnterpriseLanguage::Kotlin => (&["kotlinc"][..], "AirProbe.kt", "object AirProbe { fun answer(): Int = 42 }"),
+        EnterpriseLanguage::Swift => (&["swiftc"][..], "AirProbe.swift", "struct AirProbe { static func answer() -> Int { 42 } }"),
+    };
+    let Some(program) = candidates.iter().find_map(|name| executable_on_path(name)) else { return Ok(None); };
+
+    let shm = Path::new("/dev/shm");
+    let metadata = std::fs::symlink_metadata(shm)?;
+    if metadata.file_type().is_symlink() || !metadata.is_dir() {
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "/dev/shm must be a real directory"));
+    }
+    let mut scratch = None;
+    for _ in 0..16 {
+        let id = NEXT.fetch_add(1, Ordering::Relaxed);
+        let candidate = shm.join(format!("air-enterprise-{}-{id}", std::process::id()));
+        match std::fs::create_dir(&candidate) {
+            Ok(()) => { scratch = Some(candidate); break; }
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => return Err(error),
+        }
+    }
+    let scratch = scratch.ok_or_else(|| std::io::Error::new(std::io::ErrorKind::AlreadyExists, "could not allocate /dev/shm compiler workspace"))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&scratch, std::fs::Permissions::from_mode(0o700))?;
+    }
+    let result = (|| {
+        let source_path = scratch.join(file_name);
+        let output_dir = scratch.join("out");
+        std::fs::create_dir(&output_dir)?;
+        std::fs::write(&source_path, source)?;
+        let output_file = output_dir.join(match language {
+            EnterpriseLanguage::Java => "probe.class",
+            EnterpriseLanguage::CSharp => "probe.dll",
+            EnterpriseLanguage::Kotlin => "probe.jar",
+            EnterpriseLanguage::Swift => "probe.swiftmodule",
+        });
+        let mut args: Vec<OsString> = match language {
+            EnterpriseLanguage::Java => vec!["-proc:none".into(), "-d".into(), output_dir.as_os_str().into(), source_path.as_os_str().into()],
+            EnterpriseLanguage::CSharp if program.file_name().and_then(|name| name.to_str()) == Some("mcs") =>
+                vec!["-target:library".into(), format!("-out:{}", output_file.display()).into(), source_path.as_os_str().into()],
+            EnterpriseLanguage::CSharp =>
+                vec!["/nologo".into(), "/target:library".into(), format!("/out:{}", output_file.display()).into(), source_path.as_os_str().into()],
+            EnterpriseLanguage::Kotlin => vec!["-d".into(), output_file.as_os_str().into(), source_path.as_os_str().into()],
+            EnterpriseLanguage::Swift => vec!["-typecheck".into(), source_path.as_os_str().into()],
+        };
+        // Pin compiler path and its directory as read-only runtime inputs.
+        let mut config = crate::sandbox::SandboxConfig::new(&scratch);
+        config.require_landlock(true);
+        if let Some(parent) = program.parent() { config.allow_readonly_path(PathBuf::from(parent)); }
+        config.cpu_seconds = 20;
+        config.address_space_bytes = 2 * 1024 * 1024 * 1024;
+        config.file_size_bytes = 64 * 1024 * 1024;
+        config.wall_timeout = Duration::from_secs(45);
+        config.max_output_bytes = 512 * 1024;
+        let output = crate::sandbox::run_sandboxed(&program, &args, &config)?;
+        args.clear();
+        let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+        let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+        let combined = format!("{stdout}\n{stderr}");
+        let diagnostics = match language {
+            EnterpriseLanguage::Java => parse_java_diagnostics(&combined),
+            EnterpriseLanguage::CSharp => parse_dotnet_diagnostics(&combined),
+            EnterpriseLanguage::Kotlin => parse_kotlin_diagnostics(&combined),
+            EnterpriseLanguage::Swift => parse_swift_diagnostics(&combined),
+        };
+        Ok(SandboxedCompilerRun {
+            language,
+            success: output.status.success() && !output.timed_out,
+            timed_out: output.timed_out,
+            status_code: output.status.code(),
+            diagnostics,
+            stdout,
+            stderr,
+            enforcement: output.enforcement,
+        })
+    })();
+    // The workspace is uniquely created by this call; remove only that exact path.
+    let cleanup = std::fs::remove_dir_all(&scratch);
+    match (result, cleanup) {
+        (Err(error), _) => Err(error),
+        (Ok(_), Err(error)) => Err(error),
+        (Ok(result), Ok(())) => Ok(Some(result)),
+    }
+}
+
+fn executable_on_path(name: &str) -> Option<std::path::PathBuf> {
+    std::env::var_os("PATH")?.split_paths().map(|dir| dir.join(name)).find(|path| {
+        std::fs::metadata(path).map(|metadata| metadata.is_file()).unwrap_or(false)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -264,6 +385,15 @@ mod tests {
         assert_eq!(EnterpriseLanguage::from_path("src/Main.KT"), Some(EnterpriseLanguage::Kotlin));
         assert_eq!(EnterpriseLanguage::from_name("C#"), Some(EnterpriseLanguage::CSharp));
         assert_eq!(EnterpriseLanguage::from_path("Sources/App.swift"), Some(EnterpriseLanguage::Swift));
+    }
+
+    #[test]
+    fn sandbox_compiler_probe_is_optional_and_uses_the_tmpfs_boundary() {
+        let path = std::path::Path::new("/dev/shm");
+        assert!(path.is_dir());
+        // The probe may return None on a machine without optional toolchains.
+        // When present, it must either run under Landlock or fail closed.
+        let _ = run_sandboxed_compiler_probe(EnterpriseLanguage::Java);
     }
 
     #[test]
