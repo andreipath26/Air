@@ -368,6 +368,7 @@ fn build_seccomp_filter() -> Vec<libc::sock_filter> {
     const OFF_NR: u32 = 0;
     const OFF_ARG0: u32 = 16;
     const THREAD_FLAGS: u32 = 0x0001_0900; // CLONE_VM | CLONE_SIGHAND | CLONE_THREAD
+    const ALLOWED_THREAD_FLAGS: u32 = 0x003d_0f00; // pthread VM/FS/FILES/SIGHAND/THREAD/SYSVSEM/TLS/tid flags
 
     fn ins(code: u16, jt: u8, jf: u8, k: u32) -> libc::sock_filter {
         libc::sock_filter { code, jt, jf, k }
@@ -428,20 +429,27 @@ fn build_seccomp_filter() -> Vec<libc::sock_filter> {
             libc::SYS_reboot,
             libc::SYS_bpf,
             libc::SYS_perf_event_open,
-            libc::SYS_clone3,
             libc::SYS_fork,
             libc::SYS_vfork,
         ];
+        // Return ENOSYS for clone3 so libc can fall back to clone(), where
+        // the argument flags can be filtered. This does not grant process creation.
+        code.push(jump_eq(libc::SYS_clone3 as u32, 0, 1));
+        code.push(ins(BPF_RET | BPF_K, 0, 0, SECCOMP_RET_ERRNO | libc::ENOSYS as u32));
         for syscall_nr in denied {
             code.push(jump_eq(*syscall_nr as u32, 0, 1));
             code.push(ins(BPF_RET | BPF_K, 0, 0, SECCOMP_RET_ERRNO | libc::EPERM as u32));
         }
-        // Permit clone only for threads. The child cannot create a new process
-        // tree; normal Rust thread pools continue to work.
-        code.push(jump_eq(libc::SYS_clone as u32, 0, 4));
+        // Permit only bounded pthread-style clone flags. Namespace, process,
+        // parent, and other unlisted flags are rejected.
+        code.push(jump_eq(libc::SYS_clone as u32, 0, 8));
         code.push(ins(BPF_LD | BPF_W | BPF_ABS, 0, 0, OFF_ARG0));
         code.push(ins(BPF_ALU | BPF_AND | BPF_K, 0, 0, THREAD_FLAGS));
         code.push(jump_eq(THREAD_FLAGS, 1, 0));
+        code.push(ins(BPF_RET | BPF_K, 0, 0, SECCOMP_RET_ERRNO | libc::EPERM as u32));
+        code.push(ins(BPF_LD | BPF_W | BPF_ABS, 0, 0, OFF_ARG0));
+        code.push(ins(BPF_ALU | BPF_AND | BPF_K, 0, 0, !ALLOWED_THREAD_FLAGS));
+        code.push(jump_eq(0, 1, 0));
         code.push(ins(BPF_RET | BPF_K, 0, 0, SECCOMP_RET_ERRNO | libc::EPERM as u32));
         code.push(ins(BPF_RET | BPF_K, 0, 0, SECCOMP_RET_ALLOW));
         code
@@ -731,6 +739,30 @@ mod tests {
         drop(inherited);
         let mut received = [0u8; 1];
         assert_eq!(receiver.read(&mut received).unwrap_or(0), 0);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn seccomp_allows_pthreads_but_not_process_creation_flags() {
+        const THREAD_FLAGS: u32 = 0x0001_0900;
+        const ALLOWED_THREAD_FLAGS: u32 = 0x003d_0f00;
+        assert_eq!(THREAD_FLAGS & !ALLOWED_THREAD_FLAGS, 0);
+        assert_eq!((THREAD_FLAGS | 0x0020_0000) & !ALLOWED_THREAD_FLAGS, 0);
+        assert_ne!((THREAD_FLAGS | 0x1000_0000) & !ALLOWED_THREAD_FLAGS, 0); // CLONE_NEWUSER
+
+        if !Path::new("/usr/bin/python3").exists() { return; }
+        let root = root();
+        let config = shell_config(&root);
+        let args = [
+            OsString::from("-S"),
+            OsString::from("-c"),
+            OsString::from("import threading; t=threading.Thread(target=lambda: None); t.start(); t.join(); print('thread-ok')"),
+        ];
+        let output = run_sandboxed("/usr/bin/python3", &args, &config).unwrap();
+        assert!(output.status.success(), "pthread clone fallback failed: {}", String::from_utf8_lossy(&output.stdout));
+        assert!(String::from_utf8_lossy(&output.stdout).contains("thread-ok"));
+        assert_eq!(output.enforcement.seccomp, Enforcement::Enforced);
         let _ = std::fs::remove_dir_all(root);
     }
 
