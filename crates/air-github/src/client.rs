@@ -291,7 +291,7 @@ mod tests {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let client = GitHubClient::test_client(format!("http://{}", listener.local_addr().unwrap()), readonly, evidence());
         let result: Result<Value> = client.rest(Method::POST, "/repos/owner/repo/issues", Some(json!({})));
-        assert!(matches!(result, Err(ApiError::ReadOnly)));
+        assert!(matches!(result, Err(ApiError::Policy(message)) if message.contains("read-only")));
         listener.set_nonblocking(true).unwrap();
         assert!(listener.accept().is_err());
     }
