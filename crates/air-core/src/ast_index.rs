@@ -44,7 +44,21 @@ fn identifier_after<'a>(line: &'a str, keyword: &str) -> Option<&'a str> {
 /// Extracts declaration signatures without parsing or retaining function bodies.
 /// This intentionally small scanner is deterministic and useful for prompt context.
 pub fn extract_signatures(language: &str, file: &str, source: &str) -> Result<Vec<AstSymbol>, AstIndexError> {
-    if language != "rust" && language != "python" { return Err(AstIndexError::InvalidLanguage); }
+    if !matches!(language, "rust" | "python") {
+        let grammar = match language {
+            "c" => crate::systems_language::SystemsLanguage::C,
+            "cpp" => crate::systems_language::SystemsLanguage::Cpp,
+            "go" => crate::systems_language::SystemsLanguage::Go,
+            "bash" => crate::systems_language::SystemsLanguage::Bash,
+            _ => return Err(AstIndexError::InvalidLanguage),
+        };
+        let symbols = crate::systems_language::extract_symbols(grammar, file, source)
+            .map_err(|_| AstIndexError::InvalidLanguage)?;
+        return Ok(symbols.into_iter().map(|symbol| AstSymbol {
+            language: symbol.language, file: symbol.file, kind: symbol.kind,
+            name: symbol.name, signature: symbol.signature,
+        }).collect());
+    }
     let mut symbols = Vec::new();
     for raw in source.lines() {
         let line = raw.trim();
@@ -102,7 +116,7 @@ impl AstSymbolIndex {
         let data = serde_json::to_vec(self)?;
         let mut builder = ArchiveBuilder::new("air-ast-index");
         builder.add_language("rust")?;
-        builder.add_language("python")?;
+        builder.add_language("python")?;\n        builder.add_language("c")?;\n        builder.add_language("cpp")?;\n        builder.add_language("go")?;\n        builder.add_language("bash")?;
         builder.add_section("symbols", "ast-symbol-index", &data)?;
         let archive = builder.finish()?;
         let path = path.as_ref();
