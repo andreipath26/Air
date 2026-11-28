@@ -10,7 +10,7 @@ pub const MAX_TOTAL_BYTES:usize=2*1024*1024;
 #[derive(Debug,Clone,Copy)]
 pub struct SystemSource<'a>{pub path:&'a str,pub language:SystemsLanguage,pub text:&'a str}
 #[derive(Debug)]
-struct Function{name:String,id:String,calls:BTreeSet<String>}
+struct Function{language:SystemsLanguage,name:String,id:String,calls:BTreeSet<String>}
 fn is_function(language:SystemsLanguage,kind:&str)->bool{
     match language{
         SystemsLanguage::C|SystemsLanguage::Cpp=>kind=="function_definition",
@@ -51,7 +51,7 @@ fn visit(node:Node<'_>,source:&str,language:SystemsLanguage,path:&str,out:&mut V
                 }
                 for i in (0..child.child_count()).rev(){if let Some(c)=child.child(i){stack.push(c);}}
             }
-            out.push(Function{name,id,calls});
+            out.push(Function{language,name,id,calls});
         }
     }
     for i in 0..node.child_count(){if let Some(child)=node.child(i){visit(child,source,language,path,out);}}
@@ -78,13 +78,13 @@ pub fn index_sources(files:&[SystemSource<'_>])->Result<DependencyGraph,Language
         if tree.root_node().has_error(){return Err(LanguageIndexError::Parser(format!("syntax error in {}",file.path)));}
         visit(tree.root_node(),file.text,file.language,file.path,&mut functions);
     }
-    let mut by_name=BTreeMap::<String,Vec<String>>::new();
-    for f in &functions{by_name.entry(f.name.clone()).or_default().push(f.id.clone());}
+    let mut by_name=BTreeMap::<(SystemsLanguage,String),Vec<String>>::new();
+    for f in &functions{by_name.entry((f.language,f.name.clone())).or_default().push(f.id.clone());}
     for ids in by_name.values_mut(){ids.sort();ids.dedup();}
     let mut edges=Vec::new();
     for f in functions{
         for call in f.calls{
-            if let Some(targets)=by_name.get(&call){
+            if let Some(targets)=by_name.get(&(f.language,call)){
                 if targets.len()==1{
                     edges.push(DependencyEdge::new(f.id.clone(),targets[0].clone(),DependencyEdgeKind::Calls)
                         .map_err(|_|LanguageIndexError::UnsupportedLanguage)?);

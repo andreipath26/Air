@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, error::Error, fmt, fs, io, path::Path};
 use tree_sitter::{Language as TsLanguage, Node, Parser};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SystemsLanguage { C, Cpp, Rust, Go, Bash }
 impl SystemsLanguage {

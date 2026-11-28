@@ -184,7 +184,7 @@ mod tests {
     fn updates_incrementally_and_ranks_matching_context() {
         let mut index = AstSymbolIndex::default();
         index.update_file("rust", "a.rs", "pub fn lookup(key: &str) -> bool {\n}").unwrap();
-        index.update_file("rust", "b.rs", "pub fn store(value: i32) {").unwrap();
+        index.update_file("rust", "b.rs", "pub fn store(value: i32) { let _ = value; }").unwrap();
         assert_eq!(index.matching_context("please lookup this key", 1).len(), 1);
         assert_eq!(index.update_file("rust", "a.rs", "// deleted declarations").unwrap(), 0);
         assert_eq!(index.symbols().count(), 1);
