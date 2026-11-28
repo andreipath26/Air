@@ -279,6 +279,8 @@ pub fn run_sandboxed_compiler_probe(language: EnterpriseLanguage) -> std::io::Re
         let output_dir = scratch.join("out");
         std::fs::create_dir(&output_dir)?;
         std::fs::write(&source_path, source)?;
+        let module_cache_dir = output_dir.join("module-cache");
+        if language == EnterpriseLanguage::Swift { std::fs::create_dir(&module_cache_dir)?; }
         let output_file = output_dir.join(match language {
             EnterpriseLanguage::Java => "probe.class",
             EnterpriseLanguage::CSharp => "probe.dll",
@@ -325,7 +327,12 @@ pub fn run_sandboxed_compiler_probe(language: EnterpriseLanguage) -> std::io::Re
                     source_path.as_os_str().into(),
                 ]
             },
-            EnterpriseLanguage::Swift => vec!["-typecheck".into(), source_path.as_os_str().into()],
+            EnterpriseLanguage::Swift => vec![
+                "-typecheck".into(),
+                "-module-cache-path".into(),
+                module_cache_dir.as_os_str().into(),
+                source_path.as_os_str().into(),
+            ],
         };
         // Pin compiler path and its directory as read-only runtime inputs.
         let mut config = crate::sandbox::SandboxConfig::new(&scratch);
@@ -337,7 +344,16 @@ pub fn run_sandboxed_compiler_probe(language: EnterpriseLanguage) -> std::io::Re
         config.file_size_bytes = 64 * 1024 * 1024;
         config.wall_timeout = Duration::from_secs(45);
         config.max_output_bytes = 512 * 1024;
-        let output = crate::sandbox::run_sandboxed(&program, &args, &config)?;
+        let environment = if language == EnterpriseLanguage::Swift {
+            vec![
+                (OsString::from("HOME"), scratch.as_os_str().to_owned()),
+                (OsString::from("TMPDIR"), scratch.as_os_str().to_owned()),
+                (OsString::from("XDG_CACHE_HOME"), output_dir.as_os_str().to_owned()),
+            ]
+        } else {
+            Vec::new()
+        };
+        let output = crate::sandbox::run_sandboxed_with_env(&program, &args, &environment, &config)?;
         args.clear();
         let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
         let stderr = String::from_utf8_lossy(&output.stderr).into_owned();

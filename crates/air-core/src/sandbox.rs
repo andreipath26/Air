@@ -535,6 +535,17 @@ pub fn run_sandboxed(
     args: &[std::ffi::OsString],
     config: &SandboxConfig,
 ) -> io::Result<SandboxOutput> {
+    run_sandboxed_with_env(program, args, &[], config)
+}
+
+/// Run a child with explicit environment overrides, while preserving the
+/// sandbox's filesystem, syscall, and resource controls.
+pub fn run_sandboxed_with_env(
+    program: impl AsRef<OsStr>,
+    args: &[std::ffi::OsString],
+    environment: &[(std::ffi::OsString, std::ffi::OsString)],
+    config: &SandboxConfig,
+) -> io::Result<SandboxOutput> {
     if config.cpu_seconds == 0 || config.address_space_bytes == 0 || config.file_size_bytes == 0 {
         return Err(io::Error::new(io::ErrorKind::InvalidInput, "sandbox limits must be non-zero"));
     }
@@ -542,6 +553,7 @@ pub fn run_sandboxed(
     let mut command = Command::new(program);
     command
         .args(args)
+        .envs(environment.iter().cloned())
         .current_dir(&config.scratch_dir)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
