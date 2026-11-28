@@ -93,6 +93,628 @@ The proposed primary conventional baseline is Qwen2.5-Coder-7B-Instruct, Q4_K_M 
 
 No v1.0 deployment or weight-replacement claim until the AIR-only gates pass and P22's coding-scoped criteria are met. IDs remain unchanged; broader phase work is deferred.
 
+
+### Native coding intelligence engineering backlog (expanded Track A)
+
+Added 2026-11-28 following the real Dell Snake experiment. This is a comprehensive requirements ledger supplementing the existing v1.0 scope. IDs below are local to this backlog (e.g. `P01` here is synthesis requirement, not historical Phase 01; `H01` here is dependency requirement, not historical hypothesis; `W01` here is representation requirement, not work lane). No existing gate or phase is renumbered. All requirements require evidence; presence in a backlog is not proof of implementation. The priority is independent native coding intelligence; further LLM integrations, GitHub tooling and cosmetic or conventional inference improvements are secondary unless directly necessary for it.
+
+#### 1. Fundamental architectural problems
+
+Priority: A11 High; all other A requirements Critical. Do not store a program when its underlying computational behavior can be learned; do not regenerate code token by token when it can be synthesized from executable representations.
+
+| ID | Requirement |
+|---|---|
+| A01 | Whole-task delegation to Qwen → native-first decomposition and synthesis |
+| A02 | AIRW largely stores rules, artifacts and examples → executable compositional intelligence |
+| A03 | Keyword matching substitutes for understanding → trainable semantic interpretation |
+| A04 | Isolated capabilities → unified intelligence execution |
+| A05 | Exact retrieval mistaken for intelligence → separate retrieval, reasoning and synthesis |
+| A06 | No general capability composition → hierarchical computational composition |
+| A07 | Narrow experimental learning → generalized acquisition |
+| A08 | Incomplete software behavior representation → typed executable program representations |
+| A09 | Insufficient independent validation → compiler, behavioral and semantic verification |
+| A10 | No demonstrated generalization → held-out coding benchmarks |
+| A11 | Whole-task neural fallback → optional escalation of individual unresolved operations |
+| A12 | External model speed dependence → native non-autoregressive execution |
+
+#### 2. Alternative intelligence representation — AIRW 2.0
+
+Investigate executable structures, compact learned parameters and compositional relationships; numerical weights are not prohibited, but expensive dense generative inference is not required on the native path.
+
+| ID | Requirement |
+|---|---|
+| W01 | Typed computational intermediate representation (IR) — language-independent operations |
+| W02 | Compact operation encoding — reduce memory |
+| W03 | Executable instruction graphs — relationships between operations |
+| W04 | Parameterized capabilities — generalize across inputs |
+| W05 | Hierarchical capability composition — build complex operations from simple ones |
+| W06 | Typed input/output contracts — prevent incompatible compositions |
+| W07 | Preconditions and postconditions — operation validity |
+| W08 | State-transition representation — changing behavior |
+| W09 | Control-flow graphs — branches and loops |
+| W10 | Dataflow graphs — computation dependencies |
+| W11 | Semantic relationships — concepts and computational behavior |
+| W12 | Learned activation parameters — select relevant capabilities |
+| W13 | Capability dependency graphs — supporting intelligence |
+| W14 | Shared subexpression representation — avoid duplication |
+| W15 | Bytecode compilation — execute intelligence directly |
+| W16 | Memory-mapped executable sections — selective loading |
+| W17 | Capability versioning — incremental learning |
+| W18 | Evidence-bound capability metadata — validation provenance |
+| W19 | Capability compression and consolidation — growth control |
+| W20 | Cross-language representations — learn once, lower to many languages |
+| W21 | Representation optimizer — cheapest suitable representation |
+| W22 | Portable architecture-independent encoding — hardware portability |
+
+#### 3. Native semantic understanding
+
+Equivalent paraphrases must activate equivalent concepts: ‘Calculate the sum of the positive values’, ‘Add together every number greater than zero’, and ‘Ignore negative numbers and zero, then total the remainder’. Compare sparse semantic networks, HDC, VSA, weightless classifiers, compact discriminative neural networks, symbolic grammars and learned semantic parsers on accuracy, memory and cost.
+
+| ID | Requirement |
+|---|---|
+| S01 | Native tokenizer and lexical analysis |
+| S02 | Morphological understanding |
+| S03 | Syntactic parsing |
+| S04 | Semantic role extraction |
+| S05 | Programming concept vocabulary |
+| S06 | Trainable semantic encoder |
+| S07 | Synonym and paraphrase recognition |
+| S08 | Intent classification |
+| S09 | Multi-intent request recognition |
+| S10 | Entity and variable extraction |
+| S11 | Numerical constraint extraction |
+| S12 | Negation and exclusion understanding |
+| S13 | Requirement prioritization |
+| S14 | Explicit versus implicit requirement separation |
+| S15 | Ambiguity detection |
+| S16 | Reference resolution across conversation turns |
+| S17 | Context-dependent interpretation |
+| S18 | Natural-language-to-typed-IR translation |
+| S19 | Confidence calibration |
+| S20 | Unknown concept detection |
+| S21 | Multilingual request interpretation |
+| S22 | Semantic generalization to unfamiliar phrasing |
+| S23 | Incremental semantic learning |
+| S24 | Requirement coverage tracking |
+
+#### 4. Computational primitives and executable concepts
+
+Handwritten primitives are starting points, not proof of learning. Demonstrate acquisition and generalization beyond explicitly programmed capabilities.
+
+| ID | Requirement |
+|---|---|
+| C01 | Arithmetic — addition, subtraction, multiplication, division, modulo |
+| C02 | Numerical functions — rounding, logarithms, powers, interpolation |
+| C03 | Boolean logic — AND, OR, NOT, XOR, implication |
+| C04 | Comparisons — equality, ordering, range checks |
+| C05 | Variables — declaration, assignment, scope, mutation |
+| C06 | Conditional execution — if, else, match, switch |
+| C07 | Iteration — for, while, iterators |
+| C08 | Functions — parameters, returns, invocation |
+| C09 | Recursion — base cases, recursive calls |
+| C10 | Collections — arrays, lists, sets, maps, tuples |
+| C11 | Collection transformations — map, filter, reduce, partition |
+| C12 | Searching — linear, binary, indexed |
+| C13 | Sorting — comparison-based and specialized |
+| C14 | Strings — splitting, joining, matching, parsing |
+| C15 | Data structures — stacks, queues, trees, graphs, heaps |
+| C16 | Spatial operations — coordinates, vectors, distances, grids |
+| C17 | Geometry — intersection, containment, collision |
+| C18 | State machines — states, transitions, guards |
+| C19 | Events — handlers, dispatch, subscriptions |
+| C20 | Time — timers, scheduling, intervals |
+| C21 | Randomness — sampling, shuffling, constrained selection |
+| C22 | Error handling — exceptions, results, recovery |
+| C23 | Filesystem — reading, writing, traversal |
+| C24 | Serialization — JSON, XML, binary formats |
+| C25 | Networking — protocol abstractions and bounded communication |
+| C26 | Database operations — queries, transactions, indexing |
+| C27 | Concurrency — threads, synchronization, asynchronous tasks |
+| C28 | Resource management — allocation, ownership, cleanup |
+| C29 | Graphics — shapes, rendering, coordinate transformations |
+| C30 | UI components — layouts, controls, event binding |
+| C31 | Input handling — keyboard, mouse, touch |
+| C32 | Optimization algorithms — search, constraint solving, scheduling |
+| C33 | Object-oriented structures — classes, interfaces, encapsulation |
+| C34 | Functional programming — closures, higher-order functions, immutable transformations |
+| C35 | Systems programming — memory, buffers, process abstractions |
+| C36 | Testing — assertions, fixtures, property checks |
+| C37 | Security primitives — input validation, authorization, safe resource boundaries |
+
+#### 5. Native reasoning and planning engine
+
+Integrate existing experimental planning and reasoning modules into a single executable pipeline rather than leave isolated prototypes.
+
+| ID | Requirement |
+|---|---|
+| R01 | Goal representation |
+| R02 | Hierarchical task decomposition |
+| R03 | Subgoal identification |
+| R04 | Dependency resolution |
+| R05 | Forward reasoning |
+| R06 | Backward reasoning |
+| R07 | Deductive reasoning |
+| R08 | Inductive reasoning |
+| R09 | Abductive reasoning |
+| R10 | Constraint propagation |
+| R11 | Constraint satisfaction |
+| R12 | Symbolic search |
+| R13 | Candidate ranking |
+| R14 | Alternative algorithm selection |
+| R15 | Planning under resource constraints |
+| R16 | Backtracking |
+| R17 | Contradiction detection |
+| R18 | Causal reasoning about program behavior |
+| R19 | Counterexample-guided refinement |
+| R20 | Complexity estimation |
+| R21 | Algorithmic cost estimation |
+| R22 | Plan optimization |
+| R23 | Cross-domain capability composition |
+| R24 | Reasoning trace generation |
+| R25 | Bounded self-correction |
+| R26 | Uncertainty-aware abstention |
+| R27 | Incremental replanning |
+| R28 | Independent subproblem execution |
+
+#### 6. Native program synthesis engine
+
+Typed holes retain solved portions and constrain missing subproblems; strict native mode searches or abstains, never silently delegates the whole task.
+
+| ID | Requirement |
+|---|---|
+| P01 | Semantic requirements to program specification |
+| P02 | Specification to typed program IR |
+| P03 | Abstract syntax tree construction |
+| P04 | Type inference |
+| P05 | Variable binding |
+| P06 | Scope analysis |
+| P07 | Function synthesis |
+| P08 | Control-flow synthesis |
+| P09 | Loop synthesis |
+| P10 | Recursive program synthesis |
+| P11 | Collection algorithm synthesis |
+| P12 | Class and module construction |
+| P13 | State-machine synthesis |
+| P14 | Event-driven program synthesis |
+| P15 | API contract synthesis |
+| P16 | Error-handling synthesis |
+| P17 | Resource lifecycle synthesis |
+| P18 | Multi-function program construction |
+| P19 | Multi-file application construction |
+| P20 | Dependency selection |
+| P21 | Library integration |
+| P22 | Typed-hole filling |
+| P23 | Programming by example |
+| P24 | Programming by specification |
+| P25 | Counterexample-guided inductive synthesis (CEGIS) |
+| P26 | Sketch-based synthesis |
+| P27 | Equality saturation and equivalent expression optimization |
+| P28 | Partial evaluation |
+| P29 | Dead-code elimination |
+| P30 | Automatic refactoring |
+| P31 | Code formatting and idiomatic realization |
+| P32 | Target-language lowering |
+| P33 | Source maps between IR and generated code |
+| P34 | Incremental regeneration of individual functions |
+| P35 | Synthesis search-space pruning |
+| P36 | Learned search guidance |
+
+#### 7. Autonomous learning and capability acquisition
+
+Cycle: Observe (examples/specifications/traces) → Discover behavior → Abstract task-specific details → Compile executable IR → Verify independently → Consolidate into AIRW → Generalize on unseen tasks → repeat. Learn classes of problems, not training-example replay.
+
+| ID | Requirement |
+|---|---|
+| L01 | Automated training curriculum |
+| L02 | Learning from input/output demonstrations |
+| L03 | Learning from formal specifications |
+| L04 | Learning from source code |
+| L05 | Learning from execution traces |
+| L06 | Learning from compiler diagnostics |
+| L07 | Learning from failed attempts |
+| L08 | Learning from counterexamples |
+| L09 | Learning from documentation |
+| L10 | Learning from verified LLM-generated examples |
+| L11 | Source code to executable IR transcompilation |
+| L12 | Algorithm extraction |
+| L13 | Abstraction discovery |
+| L14 | Parameterization of discovered algorithms |
+| L15 | Reusable subprogram discovery |
+| L16 | Hierarchical skill induction |
+| L17 | Automatic capability naming and typing |
+| L18 | Capability dependency learning |
+| L19 | Semantic association learning |
+| L20 | Trainable capability activation |
+| L21 | Reinforcement from verified execution outcomes |
+| L22 | Learning through self-generated exercises |
+| L23 | Active learning through uncertain cases |
+| L24 | Transfer learning between programming languages |
+| L25 | Transfer learning between task domains |
+| L26 | Continual learning |
+| L27 | Protection against catastrophic forgetting |
+| L28 | Duplicate capability detection |
+| L29 | Conflicting capability resolution |
+| L30 | Capability consolidation |
+| L31 | Automatic improvement of existing capabilities |
+| L32 | Independent training and validation datasets |
+| L33 | Training-data provenance |
+| L34 | Learning rollback |
+| L35 | Autonomous curriculum advancement |
+| L36 | Incremental AIRW compilation |
+
+#### 8. AIR Model Transcompiler (AMT)
+
+Compare behavioral distillation, program induction and neural representation distillation. Direct conversion of arbitrary LLM weights to equivalent symbolic intelligence is unsolved. Coding-scoped behavioral transfer is active; structural/mechanistic AMT remains subject to existing W3 deferral and explicit approval.
+
+| ID | Requirement |
+|---|---|
+| AM01 | Teacher model abstraction |
+| AM02 | Automated capability probing |
+| AM03 | Teacher-generated behavioral demonstrations |
+| AM04 | Algorithm extraction from teacher solutions |
+| AM05 | AST normalization |
+| AM06 | Semantic equivalence checking |
+| AM07 | Common computation discovery |
+| AM08 | Repeated pattern abstraction |
+| AM09 | Compilation into AIR executable IR |
+| AM10 | Sparse classifier distillation |
+| AM11 | HDC/VSA representation distillation |
+| AM12 | Ternary parameter learning |
+| AM13 | Capability-specific lightweight neural modules |
+| AM14 | Selective activation compilation |
+| AM15 | Cross-teacher comparison |
+| AM16 | Hallucination and incorrect-example rejection |
+| AM17 | Independent behavioral equivalence testing |
+| AM18 | Knowledge-transfer coverage measurement |
+| AM19 | Capability compression measurement |
+| AM20 | Teacher removal and independent execution testing |
+
+#### 9. Trainable alternative to conventional neural inference
+
+Choose representation by measured quality-adjusted cost. Small learned discriminative modules may be compatible with native operation provided no conventional generative LLM is required; report parameter and resource costs.
+
+| ID | Requirement |
+|---|---|
+| N01 | Sparse learned feature representations |
+| N02 | Trainable concept embeddings |
+| N03 | Hyperdimensional concept encoding |
+| N04 | Vector binding and unbinding |
+| N05 | Compositional semantic representations |
+| N06 | Weightless associative networks |
+| N07 | Ternary classifier experiments |
+| N08 | Sparse associative memory |
+| N09 | Trainable capability selection |
+| N10 | Learned program-search heuristics |
+| N11 | Learned planning heuristics |
+| N12 | Hierarchical activation networks |
+| N13 | Localized activation and computation |
+| N14 | Confidence estimation |
+| N15 | Out-of-distribution detection |
+| N16 | Compact domain-specific neural representations |
+| N17 | Selective inference over relevant modules |
+| N18 | Incremental parameter updates |
+| N19 | CPU SIMD-accelerated kernels |
+| N20 | Quality-adjusted comparison of representation types |
+
+#### 10. Programming language architecture
+
+Language-independent IR → language-specific lowering and verification. Targets: Python (scripts, apps, automation, data), JavaScript (browser/server), TypeScript (typed web), Rust (systems), C (low-level), C++ (high performance), Java (JVM/enterprise), C# (.NET), Go (network/concurrency), Kotlin (Android/JVM), Swift (native apps), PHP (backend), Bash (automation), SQL (relational queries), HTML/CSS (UI/layout). Parser or compiler support alone is not native intelligence.
+
+| ID | Requirement |
+|---|---|
+| PL01 | Complete language-specific AST handling |
+| PL02 | Semantic analysis |
+| PL03 | Type-system modeling |
+| PL04 | Standard library knowledge |
+| PL05 | Language-specific idiom generation |
+| PL06 | IR-to-source lowering |
+| PL07 | Source-to-IR conversion |
+| PL08 | Compiler integration |
+| PL09 | Interpreter integration |
+| PL10 | Diagnostic interpretation |
+| PL11 | Automated repair |
+| PL12 | Test generation and execution |
+| PL13 | Cross-language translation |
+| PL14 | Language-specific resource safety |
+| PL15 | Language-specific performance optimization |
+
+#### 11. Repository-level intelligence
+
+Reuse existing indexing and diagnostics modules; demonstrate independently synthesized repository-aware changes.
+
+| ID | Requirement |
+|---|---|
+| RE01 | Repository indexing |
+| RE02 | AST-based code indexing |
+| RE03 | Symbol resolution |
+| RE04 | Dependency graph construction |
+| RE05 | Function call graphs |
+| RE06 | Dataflow analysis |
+| RE07 | Control-flow analysis |
+| RE08 | Type relationship graphs |
+| RE09 | Project architecture inference |
+| RE10 | Build-system understanding |
+| RE11 | Configuration interpretation |
+| RE12 | API discovery |
+| RE13 | Documentation understanding |
+| RE14 | Change-impact analysis |
+| RE15 | Bug localization |
+| RE16 | Relevant code selection |
+| RE17 | Multi-file change planning |
+| RE18 | Incremental index updates |
+| RE19 | Context compression |
+| RE20 | Native patch synthesis |
+| RE21 | Cross-file refactoring |
+| RE22 | Test dependency discovery |
+| RE23 | Regression detection |
+| RE24 | Dependency compatibility analysis |
+| RE25 | Build failure diagnosis |
+| RE26 | Native GitHub operation planning |
+| RE27 | CI failure analysis |
+| RE28 | Architecture-aware code modification |
+
+#### 12. Compiler, verifier and adversarial critic
+
+Integrate existing sandbox, critic, static invariants and compiler modules. Self-generated tests alone do not prove correctness; independent oracles and evidence binding are required.
+
+| ID | Requirement |
+|---|---|
+| V01 | Syntax validation |
+| V02 | Type checking |
+| V03 | Automatic compilation |
+| V04 | Sandboxed execution |
+| V05 | Unit-test generation |
+| V06 | Independent behavioral test execution |
+| V07 | Property-based testing |
+| V08 | Boundary-value testing |
+| V09 | Adversarial test generation |
+| V10 | Fuzz testing |
+| V11 | Metamorphic testing |
+| V12 | Differential testing |
+| V13 | Static analysis |
+| V14 | Semantic invariant checking |
+| V15 | Memory-safety analysis |
+| V16 | Arithmetic overflow checking |
+| V17 | Deadlock detection |
+| V18 | Resource leak detection |
+| V19 | Infinite-loop detection |
+| V20 | Security vulnerability analysis |
+| V21 | Performance regression testing |
+| V22 | Requirement-to-test traceability |
+| V23 | Mutation testing |
+| V24 | Counterexample generation |
+| V25 | Verification evidence binding |
+| V26 | Formal verification for supported domains |
+| V27 | Test harness isolation |
+| V28 | Candidate promotion gates |
+| V29 | False-verification prevention |
+| V30 | Persistent verification records |
+
+#### 13. Native automatic repair
+
+Snake failures (pause/resume, timer duplication, full-board food placement) illustrate why reusable repair transformations are necessary.
+
+| ID | Requirement |
+|---|---|
+| F01 | Compiler diagnostic classification |
+| F02 | Diagnostic-to-IR mapping |
+| F03 | Root-cause analysis |
+| F04 | Syntax repair |
+| F05 | Type repair |
+| F06 | Logic repair |
+| F07 | State-transition repair |
+| F08 | Event-loop repair |
+| F09 | Boundary-condition repair |
+| F10 | Concurrency repair |
+| F11 | Resource lifecycle repair |
+| F12 | Missing requirement detection |
+| F13 | Constraint-guided patch synthesis |
+| F14 | Counterexample-driven repair |
+| F15 | Minimal patch selection |
+| F16 | Patch re-verification |
+| F17 | Bounded repair iteration |
+| F18 | Failed-repair rollback |
+| F19 | Learning reusable repair transformations |
+| F20 | Repair without conventional LLM invocation |
+
+#### 14. Native runtime and resource efficiency
+
+Measure whole-system memory and energy, including any external model process; client-only RSS is insufficient.
+
+| ID | Requirement |
+|---|---|
+| RT01 | Unified native intelligence runtime |
+| RT02 | Instruction execution engine |
+| RT03 | Native bytecode interpreter |
+| RT04 | Optional JIT compilation |
+| RT05 | Ahead-of-time capability compilation |
+| RT06 | CPU SIMD optimization |
+| RT07 | Parallel independent subproblem execution |
+| RT08 | Demand-driven capability loading |
+| RT09 | Selective memory mapping |
+| RT10 | Working-memory budget management |
+| RT11 | Capability eviction |
+| RT12 | Hot capability cache |
+| RT13 | Incremental computation |
+| RT14 | Shared computation elimination |
+| RT15 | Sparse activation |
+| RT16 | Adaptive computation budgets |
+| RT17 | Search termination guarantees |
+| RT18 | Energy-aware execution |
+| RT19 | Thermal-aware execution |
+| RT20 | Optional hardware acceleration |
+| RT21 | Persistent compiled capability cache |
+| RT22 | Runtime telemetry |
+| RT23 | Adaptive representation selection |
+| RT24 | CPU-only execution without a model server |
+
+#### 15. Remove mandatory LLM dependency
+
+Mode A: strict native understanding, planning, synthesis, verification and repair; zero LLM calls. Mode B: optional assistance on narrowly defined unresolved subproblems. Mode C: offline teacher/specification/example learning; teacher removed at runtime. Mode D: conventional LLM baseline, never credited as native intelligence.
+
+| ID | Requirement |
+|---|---|
+| H01 | Strict zero-LLM native mode |
+| H02 | Build and execute without model dependencies |
+| H03 | Identify unresolved computational subproblems |
+| H04 | Estimate independent capability coverage |
+| H05 | Optional subproblem-level escalation |
+| H06 | Typed interfaces for external assistance |
+| H07 | Independently verify external contributions |
+| H08 | Convert verified discoveries into reusable capabilities |
+| H09 | Track exact model invocation counts |
+| H10 | Track neural-generated versus natively synthesized code |
+| H11 | Prevent hidden model fallback |
+| H12 | Measure reduction in teacher dependence over successive learning cycles |
+
+#### 16. Unified intelligence architecture
+
+Pipeline: request → native semantic engine → reasoning/planning → AIRW activation → intelligence compiler → language realization → independent verification → native repair/revalidation → final result and evidence. Verified capability learning feeds activation. No conventional LLM required on native path.
+
+| ID | Requirement |
+|---|---|
+| I01 | Shared typed intelligence interface |
+| I02 | Unified capability registry |
+| I03 | Unified execution orchestrator |
+| I04 | Shared working memory |
+| I05 | Task lifecycle management |
+| I06 | Cross-component evidence tracking |
+| I07 | Failure propagation |
+| I08 | Cancellation |
+| I09 | Checkpointing |
+| I10 | Persistent learning state |
+| I11 | Deterministic execution mode |
+| I12 | Stable CLI and API |
+
+#### 17. Benchmarks and scientific validation
+
+Candidate external evaluations: HumanEval, MBPP, EvalPlus, MultiPL-E and appropriate SWE-bench subsets; supplement independent contamination-controlled tasks, do not replace frozen gates.
+
+| ID | Requirement |
+|---|---|
+| B01 | Unseen arithmetic compositions |
+| B02 | Unseen collection operations |
+| B03 | Natural-language paraphrase interpretation |
+| B04 | Algorithm synthesis |
+| B05 | Data structure implementation |
+| B06 | Control-flow synthesis |
+| B07 | State-machine synthesis |
+| B08 | Interactive application generation |
+| B09 | Complete game generation |
+| B10 | Multi-file application generation |
+| B11 | Bug repair |
+| B12 | Compiler-error correction |
+| B13 | Repository-level issue resolution |
+| B14 | Cross-language synthesis |
+| B15 | Learning efficiency |
+| B16 | Transfer learning |
+| B17 | Compositional generalization |
+| B18 | Resistance to memorization |
+| B19 | Teacher-free execution |
+| B20 | Out-of-distribution abstention |
+| B21 | Cold-start latency |
+| B22 | Warm execution latency |
+| B23 | Whole-system peak memory |
+| B24 | Energy per correct task |
+| B25 | Intelligence representation size |
+| B26 | Scalability as learned capabilities increase |
+| B27 | Comparison with conventional LLMs |
+| B28 | Comparison with deterministic symbolic systems |
+| B29 | Component ablation studies |
+| B30 | Reproducibility and independent evaluation |
+
+#### 17a. Proposed additional acceptance targets
+
+| Metric | Target |
+|---|---|
+| Native model calls | 0 |
+| Native model server requirement | None |
+| Correctness | Approach or exceed Qwen 7B on the defined benchmark; existing G01-Code thresholds remain binding |
+| Whole-system RAM reduction | At least 50% |
+| Energy per correct task reduction | At least 50% |
+| Simple function synthesis | Under 1 second where supported |
+| Algorithm synthesis | Under 5 seconds where supported |
+| Complete Snake synthesis | Under 10 seconds including verification where practical |
+| Held-out generalization | Mandatory |
+| Exact answer replay credited as synthesis | Never |
+
+These are proposed engineering objectives, not measured results; the existing minimum 240 independently authored cases, category thresholds, abstention, throughput, lifecycle and P22 gates remain unchanged. Mandatory hardware: Dell Latitude 7490, i7-8650U, 16 GB RAM, no dedicated GPU.
+
+#### 18. Technologies to evaluate
+
+| Technology | Candidate role |
+|---|---|
+| Tree-sitter | Incremental source parsing |
+| LLVM / MLIR | Typed IR and optimization |
+| Cranelift | Lightweight native compilation |
+| Z3 | Constraint solving and program verification |
+| cvc5 | SMT and syntax-guided synthesis |
+| egg / egglog | Equality saturation and program optimization |
+| Soufflé Datalog | Relational reasoning and inference |
+| DreamCoder | Learned program libraries research reference |
+| Rosette | Solver-aided programming research |
+| CEGIS | Counterexample-guided program synthesis |
+| HDC / VSA | Compact compositional semantic representations |
+| WiSARD | Weightless learning experiments |
+| WebAssembly | Portable executable capability representation |
+| Hypothesis | Property-based Python testing |
+| Proptest | Property-based Rust testing |
+
+Evaluate comparatively before adding dependencies; preserve CPU-first and lightweight operation.
+
+#### 19. Snake benchmark milestone
+
+Original request: Create a complete playable Snake game using Python Tkinter. Include keyboard controls, random food, snake growth, score, collision detection, pause, restart and a dark interface. Return complete executable source code only.
+
+Native composition must produce spatial state (grid, coordinates, body, food placement), logic (movement, collision, growth, scoring), interaction (keyboard, rendering, timer, pause/restart), composed executable game IR and Python source with independent tests. Test unseen grid sizes, obstacles, multiplayer movement, alternative scoring and rendering libraries. A hardcoded Snake generator fails intelligence acceptance. Include pause/resume, timer lifecycle, board saturation, legal movement, score visibility and behavioral regression tests.
+
+Operator-reported real hybrid measurement, 2026-11-28: Qwen2.5-Coder-7B-Instruct Q4_K_M through OpenSet Vulkan, 8 offloaded layers configured, 4096 context, 3072 generation cap, 92 prompt tokens, 943 output tokens, 7.691694 s prompt, 264.024384 s generation, 271.720 s request, 3.567852 tokens/s, 60 of 142 drafted tokens accepted, one model call, unverified proposal. Review found pause/resume broken, restart timer duplication, full-board food loop risk, partial self-collision correctness and absent live score. No independently executed behavioral suite, whole-system RAM or energy measurement; not a CPU-only baseline. The proposed 10-second native target implies ~27x latency reduction only if equivalent or better behavioral correctness is achieved; not an achieved speedup.
+
+#### 20. Consolidated execution order
+
+| Phase (local to backlog) | Work package | Exit condition |
+|---|---|---|
+| 1 | Unified executable IR | Typed arithmetic, collections, control flow and functions |
+| 2 | State and spatial intelligence | Executable state machines, events, timers and geometry |
+| 3 | Native semantics | Natural language translated to typed specifications |
+| 4 | Native reasoning | Hierarchical decomposition and constrained planning |
+| 5 | Intelligence compiler | Novel multi-function programs synthesized from IR |
+| 6 | Independent verification | Compilation, sandbox execution and behavioral tests integrated |
+| 7 | Automatic repair | Independent identification and repair of supported defects |
+| 8 | Learning engine | New reusable capabilities acquired from demonstrations |
+| 9 | Model transcompiler | Teacher capabilities transferred into executable representations |
+| 10 | Trainable activation | Learned semantic and capability selection |
+| 11 | Application synthesis | Complete interactive programs generated natively |
+| 12 | Repository intelligence | Existing multi-file software understood and modified |
+| 13 | Language expansion | Native synthesis across all 15 targets |
+| 14 | Runtime optimization | RAM, latency and energy targets evaluated |
+| 15 | Final acceptance | Independent coding benchmarks without an LLM |
+
+Overlap independent workstreams where dependencies permit, use isolated branches and explicit acceptance gates. Prioritize five systems: AIR Semantic Engine (understanding), AIR Reasoning Engine (decomposition/planning), AIR Intelligence Compiler (native executable synthesis), AIR Learning Engine (acquisition/abstraction/generalization/consolidation), AIR Verification Engine (independent testing, repair, promotion). Primary metric: correctly solved programming tasks per unit time, RAM and joule, with zero conventional LLM calls.
+
+#### 21. Implementation assessment at roadmap authoring
+
+| Component | State |
+|---|---|
+| AIR executable runtime, AIRW storage, memory mapping | Operational in laptop smoke tests |
+| OpenSet and Qwen integration | Tested on laptop; not native intelligence |
+| Arithmetic expression induction | Experimental |
+| Executable capability learning and arithmetic composition | PR #62, open at authoring |
+| Collection composition and conditional traversal | PR #63, open at authoring, stacked on #62 |
+| Natural-language understanding | Incomplete |
+| Unified intelligence compiler | Incomplete |
+| General-purpose program synthesis | Incomplete |
+| State-machine application synthesis | Incomplete |
+| Automatic verification pipeline | Incomplete integration |
+| Autonomous repair | Incomplete |
+| Generalized capability learning | Incomplete |
+| Model transcompilation | Experimental |
+| Independent general coding intelligence | Not demonstrated |
+
+Validated hybrid fixes: #60 source normalization; #61 adaptive budgets/timeouts and telemetry (merge b9f1de62b6f3a89009080b7adc45055c0e465bde). These do not establish G01-Code/G02-Code. Preserve older snapshots as historical evidence. See [PR #62](https://github.com/andreipath26/Air/pull/62) and [PR #63](https://github.com/andreipath26/Air/pull/63). Reassess each requirement against specific implementation, test and hardware evidence; the companion [machine-readable ledger](research/native-coding-backlog.json) starts unassessed rather than inventing completion percentages.
+
+General-purpose coding LLM replacement is a research challenge, not a guaranteed outcome. Progressively expand tested native capabilities and retain failure clauses.
+
 ## Track B — Deferred Research Programme (post-v1.0)
 
 **Deferral policy:** Track B is frozen: no implementation, benchmarking, or integration work until Track A passes G01-Code, G02-Code, and the coding-scoped P22 deployment gate. The historical phase definitions below remain available as research backlog and are not current execution instructions. A v1.0 coding result does not establish general intelligence, general weight replacement, or success on non-coding domains.
