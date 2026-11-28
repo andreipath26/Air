@@ -235,7 +235,7 @@ pub fn run_sandboxed_compiler_probe(language: EnterpriseLanguage) -> std::io::Re
         EnterpriseLanguage::Java => (&["javac"][..], "AirProbe.java", "final class AirProbe { static int answer() { return 42; } }"),
         EnterpriseLanguage::CSharp => (&["mcs", "csc"][..], "AirProbe.cs", "internal static class AirProbe { internal static int Answer() => 42; }"),
         EnterpriseLanguage::Kotlin => (&["kotlinc"][..], "AirProbe.kt", "object AirProbe { fun answer(): Int = 42 }"),
-        EnterpriseLanguage::Swift => (&["swift-frontend", "swiftc"][..], "AirProbe.swift", "struct AirProbe { static func answer() -> Int { 42 } }"),
+        EnterpriseLanguage::Swift => (&["swift-frontend"][..], "AirProbe.swift", "struct AirProbe { static func answer() -> Int { 42 } }"),
     };
     let Some(toolchain_program) = candidates.iter().find_map(|name| executable_on_path(name)) else { return Ok(None); };
     // The distro kotlinc launcher is a shell script that forks Java, which the
@@ -343,6 +343,14 @@ pub fn run_sandboxed_compiler_probe(language: EnterpriseLanguage) -> std::io::Re
         config.address_space_bytes = 2 * 1024 * 1024 * 1024;
         config.file_size_bytes = 64 * 1024 * 1024;
         config.wall_timeout = Duration::from_secs(45);
+        // Swift cold module-cache initialization on a shared CI runner can
+        // exceed the generic wall budget. Keep CPU and memory bounded and
+        // avoid the swiftc driver, which requires child process creation.
+        if language == EnterpriseLanguage::Swift {
+            config.cpu_seconds = 60;
+            config.wall_timeout = Duration::from_secs(120);
+            config.address_space_bytes = 3 * 1024 * 1024 * 1024;
+        }
         config.max_output_bytes = 512 * 1024;
         let environment = if language == EnterpriseLanguage::Swift {
             vec![
