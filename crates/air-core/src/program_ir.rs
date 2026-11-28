@@ -153,15 +153,25 @@ pub struct OperationCapability{pub name:String,pub inputs:Vec<String>,pub output
 #[serde(deny_unknown_fields)]
 pub struct CapabilityRegistry{pub operations:BTreeMap<String,OperationCapability>}
 impl CapabilityRegistry{
-    /// Acquisition accepts only bounded executable definitions that pass independent examples.
-    pub fn acquire(&mut self,cap:OperationCapability)->Result<()>{
+    fn validate_capability(cap:&OperationCapability)->Result<()>{
         if !valid_name(&cap.name)||cap.inputs.is_empty()||cap.inputs.len()>16||cap.examples.len()<2||cap.examples.len()>64{return Err("invalid capability bounds".into())}
         let mut names=std::collections::BTreeSet::new();for n in &cap.inputs{if !valid_name(n)||!names.insert(n){return Err("invalid capability inputs".into())}}
-        for example in &cap.examples{if example.inputs.len()!=cap.inputs.len()||example.inputs.keys().any(|k|!names.contains(k)){return Err("example input mismatch".into())}let mut vars=example.inputs.iter().map(|(k,v)|(k.clone(),v.clone())).collect();let mut steps=0;let actual=eval(&cap.output,&mut vars,&mut steps,0)?;if actual!=example.expected{return Err("capability example mismatch".into())}}
-        self.operations.insert(cap.name.clone(),cap);Ok(())
+        for example in &cap.examples{if example.inputs.len()!=cap.inputs.len()||example.inputs.keys().any(|k|!names.contains(k)){return Err("example input mismatch".into())}let mut vars:HashMap<String,Value>=example.inputs.iter().map(|(k,v)|(k.clone(),v.clone())).collect();let mut steps=0;let actual=eval(&cap.output,&mut vars,&mut steps,0)?;if actual!=example.expected{return Err("capability example mismatch".into())}}
+        Ok(())
+    }
+    /// Validate untrusted serialized registries before they can be executed.
+    pub fn validate(&self)->Result<()>{
+        if self.operations.len()>128{return Err("too many capabilities".into())}
+        for (key,cap) in &self.operations{if key!=&cap.name{return Err("capability key/name mismatch".into())}Self::validate_capability(cap)?;}
+        Ok(())
+    }
+    /// Acquisition accepts only bounded executable definitions that pass independent examples.
+    pub fn acquire(&mut self,cap:OperationCapability)->Result<()>{
+        Self::validate_capability(&cap)?;self.operations.insert(cap.name.clone(),cap);Ok(())
     }
 }
 pub fn execute(program:&Program,inputs:BTreeMap<String,Value>,caps:&CapabilityRegistry)->Result<Execution>{
+    caps.validate()?;
     if program.inputs.len()>64||program.body.len()>MAX_COLLECTION{return Err("program bounds".into())}
     let declared:std::collections::BTreeSet<_>=program.inputs.iter().collect();if declared.len()!=program.inputs.len()||inputs.keys().any(|k|!declared.contains(k)){return Err("program input mismatch".into())}
     let mut vars:HashMap<String,Value>=inputs.into_iter().collect();let mut events=Vec::new();let mut steps=0;run_steps(&program.body,&mut vars,&mut events,&mut steps,0,caps)?;
