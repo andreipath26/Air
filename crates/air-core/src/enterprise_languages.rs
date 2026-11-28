@@ -33,14 +33,12 @@ impl EnterpriseLanguage {
         }
     }
 
-    fn grammar(self) -> Option<TsLanguage> {
+    fn grammar(self) -> TsLanguage {
         match self {
-            Self::Java => Some(tree_sitter_java::LANGUAGE.into()),
-            Self::CSharp => Some(tree_sitter_c_sharp::LANGUAGE.into()),
-            // This grammar currently targets tree-sitter 0.20; parse via its
-            // matching runtime below rather than passing an ABI-incompatible Language.
-            Self::Kotlin => None,
-            Self::Swift => Some(tree_sitter_swift::LANGUAGE.into()),
+            Self::Java => tree_sitter_java::LANGUAGE.into(),
+            Self::CSharp => tree_sitter_c_sharp::LANGUAGE.into(),
+            Self::Kotlin => tree_sitter_kotlin_ng::LANGUAGE.into(),
+            Self::Swift => tree_sitter_swift::LANGUAGE.into(),
         }
     }
 }
@@ -55,20 +53,12 @@ impl std::error::Error for ParseError {}
 /// Parse declarations with the language's native grammar, then normalize them
 /// to the same signature-only record used by the AIRW AST index.
 pub fn extract_symbols(language: EnterpriseLanguage, file: &str, source: &str) -> Result<Vec<AstSymbol>, ParseError> {
+    let mut parser = Parser::new();
+    let grammar = language.grammar();
+    parser.set_language(&grammar).map_err(|error| ParseError(format!("{} grammar setup failed: {error}", language.as_str())))?;
+    let tree = parser.parse(source, None).ok_or_else(|| ParseError("tree-sitter parse was cancelled".into()))?;
     let mut symbols = Vec::new();
-    if language == EnterpriseLanguage::Kotlin {
-        let mut parser = tree_sitter_kotlin_runtime::Parser::new();
-        let grammar = tree_sitter_kotlin::language();
-        parser.set_language(grammar).map_err(|error| ParseError(format!("kotlin grammar setup failed: {error}")))?;
-        let tree = parser.parse(source, None).ok_or_else(|| ParseError("tree-sitter parse was cancelled".into()))?;
-        visit_kotlin(tree.root_node(), source, file, language, &mut symbols);
-    } else {
-        let mut parser = Parser::new();
-        let grammar = language.grammar().ok_or_else(|| ParseError("language grammar runtime is unavailable".into()))?;
-        parser.set_language(&grammar).map_err(|error| ParseError(format!("{} grammar setup failed: {error}", language.as_str())))?;
-        let tree = parser.parse(source, None).ok_or_else(|| ParseError("tree-sitter parse was cancelled".into()))?;
-        visit(tree.root_node(), source, file, language, &mut symbols);
-    }
+    visit(tree.root_node(), source, file, language, &mut symbols);
     symbols.sort_by(|a, b| (&a.file, &a.name, &a.kind).cmp(&(&b.file, &b.name, &b.kind)));
     symbols.dedup_by(|a, b| a.file == b.file && a.name == b.name && a.kind == b.kind);
     Ok(symbols)
@@ -116,32 +106,6 @@ fn declaration_kind(language: EnterpriseLanguage, node_kind: &str) -> Option<&'s
 }
 
 fn find_name_node<'tree>(node: Node<'tree>) -> Option<Node<'tree>> {
-    let mut cursor = node.walk();
-    let found = node.children(&mut cursor).find(|child| matches!(
-        child.kind(), "identifier" | "type_identifier" | "simple_identifier" | "user_type"
-    ));
-    found
-}
-
-fn visit_kotlin(node: tree_sitter_kotlin_runtime::Node<'_>, source: &str, file: &str, language: EnterpriseLanguage, output: &mut Vec<AstSymbol>) {
-    if let Some(kind) = declaration_kind(language, node.kind()) {
-        if let Some(name_node) = node.child_by_field_name("name").or_else(|| find_kotlin_name_node(node)) {
-            let name = name_node.utf8_text(source.as_bytes()).unwrap_or("").trim();
-            if !name.is_empty() {
-                let end = node.child_by_field_name("body").map(|body| body.start_byte()).unwrap_or(node.end_byte());
-                let start = node.start_byte().min(end);
-                let signature = source.get(start..end).unwrap_or("").trim().trim_end_matches('{').trim().to_owned();
-                if !signature.is_empty() && signature.len() <= 4096 {
-                    output.push(AstSymbol { language: language.as_str().to_owned(), file: file.to_owned(), kind: kind.to_owned(), name: name.to_owned(), signature });
-                }
-            }
-        }
-    }
-    let mut cursor = node.walk();
-    for child in node.children(&mut cursor) { visit_kotlin(child, source, file, language, output); }
-}
-
-fn find_kotlin_name_node<'tree>(node: tree_sitter_kotlin_runtime::Node<'tree>) -> Option<tree_sitter_kotlin_runtime::Node<'tree>> {
     let mut cursor = node.walk();
     let found = node.children(&mut cursor).find(|child| matches!(
         child.kind(), "identifier" | "type_identifier" | "simple_identifier" | "user_type"
@@ -271,7 +235,7 @@ pub fn run_sandboxed_compiler_probe(language: EnterpriseLanguage) -> std::io::Re
         EnterpriseLanguage::Java => (&["javac"][..], "AirProbe.java", "final class AirProbe { static int answer() { return 42; } }"),
         EnterpriseLanguage::CSharp => (&["mcs", "csc"][..], "AirProbe.cs", "internal static class AirProbe { internal static int Answer() => 42; }"),
         EnterpriseLanguage::Kotlin => (&["kotlinc"][..], "AirProbe.kt", "object AirProbe { fun answer(): Int = 42 }"),
-        EnterpriseLanguage::Swift => (&["swiftc"][..], "AirProbe.swift", "struct AirProbe { static func answer() -> Int { 42 } }"),
+        EnterpriseLanguage::Swift => (&["swift-frontend", "swiftc"][..], "AirProbe.swift", "struct AirProbe { static func answer() -> Int { 42 } }"),
     };
     let Some(program) = candidates.iter().find_map(|name| executable_on_path(name)) else { return Ok(None); };
 
@@ -387,13 +351,21 @@ mod tests {
         assert_eq!(EnterpriseLanguage::from_path("Sources/App.swift"), Some(EnterpriseLanguage::Swift));
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
-    fn sandbox_compiler_probe_is_optional_and_uses_the_tmpfs_boundary() {
-        let path = std::path::Path::new("/dev/shm");
-        assert!(path.is_dir());
-        // The probe may return None on a machine without optional toolchains.
-        // When present, it must either run under Landlock or fail closed.
-        let _ = run_sandboxed_compiler_probe(EnterpriseLanguage::Java);
+    fn available_enterprise_compilers_run_in_the_tmpfs_sandbox() {
+        for language in [EnterpriseLanguage::Java, EnterpriseLanguage::CSharp, EnterpriseLanguage::Kotlin, EnterpriseLanguage::Swift] {
+            match run_sandboxed_compiler_probe(language) {
+                Ok(Some(run)) => {
+                    assert!(run.success, "{language:?} compiler check failed: {}", run.stderr);
+                    assert_eq!(run.enforcement.landlock, crate::sandbox::Enforcement::Enforced);
+                    assert_eq!(run.enforcement.seccomp, crate::sandbox::Enforcement::Enforced);
+                }
+                Ok(None) => {} // Toolchain is optional on the Linux CI image.
+                Err(error) if error.kind() == std::io::ErrorKind::Unsupported => {} // Fail-closed on kernels without Landlock.
+                Err(error) => panic!("{language:?} sandbox probe failed: {error}"),
+            }
+        }
     }
 
     #[test]
