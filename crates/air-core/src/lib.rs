@@ -85,3 +85,5 @@ pub mod systems_dependency;
 pub mod polyglot;
 
 pub mod htn;
+
+pub mod invariants;
