@@ -5,6 +5,8 @@ use std::fmt;
 pub enum ApiError {
     MissingToken,
     InvalidPath,
+    InvalidInput(String),
+    Unsupported(String),
     ReadOnly,
     MissingScope(&'static str),
     Transport(reqwest::Error),
@@ -19,6 +21,8 @@ impl fmt::Display for ApiError {
         match self {
             Self::MissingToken => write!(f, "no GitHub token found in environment or gh auth"),
             Self::InvalidPath => write!(f, "API path must be a relative GitHub API path"),
+            Self::InvalidInput(message) => write!(f, "invalid GitHub request input: {message}"),
+            Self::Unsupported(message) => write!(f, "GitHub operation is unsupported: {message}"),
             Self::ReadOnly => write!(f, "GitHub client is configured read-only"),
             Self::MissingScope(scope) => write!(f, "GitHub token does not expose required scope: {scope}"),
             Self::Transport(error) => write!(f, "GitHub transport failed: {error}"),
@@ -36,6 +40,12 @@ impl From<reqwest::Error> for ApiError {
 }
 impl From<serde_json::Error> for ApiError {
     fn from(value: serde_json::Error) -> Self { Self::Decode(value) }
+}
+impl From<&str> for ApiError {
+    fn from(value: &str) -> Self { Self::InvalidInput(value.to_owned()) }
+}
+impl From<String> for ApiError {
+    fn from(value: String) -> Self { Self::InvalidInput(value) }
 }
 
 pub type Result<T> = std::result::Result<T, ApiError>;
