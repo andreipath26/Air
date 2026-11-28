@@ -13,3 +13,6 @@ pub use runner::{route_and_run_verified,run_verified,Completion,CompletionBacken
 pub use routing::{route_fuzzy,route_prompt,EscalationReason,FuzzyRoute,RouteDecision};
 pub mod github_tool;
 pub use github_tool::{validate_tool_call, ArgumentKind, ArgumentSpec, ToolSpec, ValidatedToolCall, GITHUB_TOOL_CALL_GBNF};
+
+pub mod openset;
+pub use openset::OpenSetBackend;
