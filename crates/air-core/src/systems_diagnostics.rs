@@ -114,7 +114,10 @@ mod tests {
         assert_eq!(d[0].code.as_deref(),Some("SC2086"));
     }
     #[test] fn parses_rustc_json_lines_and_ignores_non_diagnostics() {
-        let input=r#"{"reason":"compiler-artifact"}\n{"$message_type":"diagnostic","message":"mismatch","level":"error","code":{"code":"E0308"},"spans":[{"file_name":"lib.rs","line_start":8,"column_start":3,"is_primary\\":true}]}";
+        let input = concat!(
+            r#"{"reason":"compiler-artifact"}"#, "\n",
+            r#"{"$message_type":"diagnostic","message":"mismatch","level":"error","code":{"code":"E0308"},"spans":[{"file_name":"lib.rs","line_start":8,"column_start":3,"is_primary":true}]}"#
+        );
         let d=parse_json_diagnostics("rustc",input);
         assert_eq!(d.len(),1); assert_eq!(d[0].line,Some(8)); assert_eq!(d[0].code.as_deref(),Some("E0308"));
     }
