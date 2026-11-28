@@ -86,6 +86,13 @@ impl Native {
             }
             return Ok(Answer::abstain(mode,"unresolved executable capability"));
         }
+        if context.is_empty() && matches!(language,"rust"|"python") && task.starts_with("collect ") {
+            if let Some((name,program))=air_core::collection_coding::parse(task)? {
+                let candidate=air_core::collection_coding::render(language,&name,program)?;
+                return Ok(Answer::proposal(mode,"native_collection_ir",0,candidate));
+            }
+            return Ok(Answer::abstain(mode,"unresolved collection operation"));
+        }
         // Exact archived examples are explicitly labelled as replay, not intelligence.
         // Context-bearing requests cannot safely replay a context-free candidate.
         if context.is_empty() && self.archive.manifest().package == "air-delta-overlay" {
@@ -310,6 +317,13 @@ mod tests {
         assert_eq!(a.origin,"native_composed_ir");
         assert_eq!(a.model_calls,0);
         assert!(a.candidate.unwrap().contains("checked_mul"));
+    }
+    #[test] fn collection_synthesis_has_zero_model_calls() {
+        let n=fixture();
+        let a=n.propose("native","rust","collect air_sum: positive square sum","").unwrap();
+        assert_eq!(a.origin,"native_collection_ir");
+        assert_eq!(a.model_calls,0);
+        assert!(a.candidate.unwrap().contains("checked_add"));
     }
     #[test] fn native_proposals_are_never_claimed_verified() {
         let n = fixture();
