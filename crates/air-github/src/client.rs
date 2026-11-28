@@ -137,7 +137,7 @@ impl GitHubClient {
     }
 
     #[cfg(test)]
-    fn with_test_api(api_root: String) -> Result<Self> {
+    pub(crate) fn with_test_api(api_root: String) -> Result<Self> {
         let http = Client::builder().timeout(Duration::from_secs(5)).build()?;
         let binary_http = Client::builder().timeout(Duration::from_secs(5)).redirect(Policy::none()).build()?;
         Ok(Self {
