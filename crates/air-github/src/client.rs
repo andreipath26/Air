@@ -69,6 +69,9 @@ impl GitHubClient {
         let response = request.send()?;
         let response = Self::check(response)?;
         let bytes = response.bytes()?;
+        if bytes.is_empty() {
+            return Ok(serde_json::from_value(Value::Null)?);
+        }
         Ok(serde_json::from_slice(&bytes)?)
     }
 
