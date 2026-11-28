@@ -15,6 +15,12 @@ pub struct CompilerDiagnostic {
 }
 fn as_u32(value: Option<&serde_json::Value>) -> Option<u32> { value.and_then(serde_json::Value::as_u64).and_then(|n|u32::try_from(n).ok()) }
 fn text(value: Option<&serde_json::Value>) -> Option<String> { value.and_then(serde_json::Value::as_str).map(str::to_owned) }
+fn code(value: Option<&serde_json::Value>, shellcheck: bool) -> Option<String> {
+    let value=value?;
+    if let Some(text)=value.as_str() { return Some(text.to_owned()); }
+    let number=value.as_u64()?;
+    Some(if shellcheck { format!("SC{number}") } else { number.to_string() })
+}
 
 /// Parse common JSON diagnostic formats without treating malformed records as fatal.
 pub fn parse_json_diagnostics(tool: &str, input: &str) -> Vec<CompilerDiagnostic> {
@@ -54,7 +60,7 @@ fn from_array_item(tool:&str,item:&serde_json::Value)->CompilerDiagnostic {
         file:text(location.get("file")).or_else(||text(item.get("file"))),
         line:as_u32(location.get("line")).or_else(||as_u32(item.get("line"))),
         column:as_u32(location.get("column")).or_else(||as_u32(item.get("column"))),
-        code:text(item.get("code")).or_else(||item.get("code").and_then(|c|text(c.get("value")))),
+        code:code(item.get("code"),tool.eq_ignore_ascii_case("shellcheck")).or_else(||item.get("code").and_then(|c|text(c.get("value")))),
     }
 }
 fn from_rustc(value:&serde_json::Value,span:Option<&serde_json::Value>)->CompilerDiagnostic {
@@ -103,12 +109,12 @@ mod tests {
         let clang=r#"[{"kind":"error","message":"expected expression","locations":[{"caret":{"file":"a.c","line":4,"column":9}}]}]"#;
         let d=parse_json_diagnostics("clang",clang);
         assert_eq!(d.len(),1); assert_eq!(d[0].line,Some(4)); assert_eq!(d[0].file.as_deref(),Some("a.c"));
-        let shell=r#"[{"file":"run.sh","line":3,"column":2,"code":SC2086,"message":"Quote this","level":"warning"}]"#;
+        let shell=r#"[{"file":"run.sh","line":3,"column":2,"code":2086,"message":"Quote this","level":"warning"}]"#;
         let d=parse_json_diagnostics("shellcheck",shell);
         assert_eq!(d[0].code.as_deref(),Some("SC2086"));
     }
     #[test] fn parses_rustc_json_lines_and_ignores_non_diagnostics() {
-        let input=r#"{"reason":"compiler-artifact"}\n{"$message_type":"diagnostic","message":"mismatch","level":"error","code":{"code":"E0308"},"spans":[{"file_name":"lib.rs","line_start":8,"column_start":3,"is_primary":true}]}"#;
+        let input=r#"{"reason":"compiler-artifact"}\n{"$message_type":"diagnostic","message":"mismatch","level":"error","code":{"code":"E0308"},"spans":[{"file_name":"lib.rs","line_start":8,"column_start":3,"is_primary\\":true}]}";
         let d=parse_json_diagnostics("rustc",input);
         assert_eq!(d.len(),1); assert_eq!(d[0].line,Some(8)); assert_eq!(d[0].code.as_deref(),Some("E0308"));
     }
