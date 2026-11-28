@@ -320,7 +320,7 @@ impl GitHubClient {
         let mutation = r#"mutation AirReplyToDiscussion($input: AddDiscussionCommentInput!) {
           addDiscussionComment(input: $input) { comment { id body url createdAt updatedAt } }
         }"#;
-        let response: GraphQlResponse<DiscussionMutationData> = self.graphql(
+        let response: DiscussionMutationData = self.graphql(
             mutation,
             json!({ "input": { "discussionId": discussion_id, "body": body } }),
         )?;
@@ -333,7 +333,7 @@ impl GitHubClient {
             discussion { id number title body url createdAt updatedAt answer { id body url createdAt updatedAt } }
           }
         }"#;
-        let response: GraphQlResponse<DiscussionMutationData> = self.graphql(
+        let response: DiscussionMutationData = self.graphql(
             mutation,
             json!({ "input": { "id": comment_id } }),
         )?;
@@ -346,7 +346,7 @@ impl GitHubClient {
             discussion { id number title body url createdAt updatedAt answer { id body url createdAt updatedAt } }
           }
         }"#;
-        let response: GraphQlResponse<DiscussionMutationData> = self.graphql(
+        let response: DiscussionMutationData = self.graphql(
             mutation,
             json!({ "input": { "id": comment_id } }),
         )?;
