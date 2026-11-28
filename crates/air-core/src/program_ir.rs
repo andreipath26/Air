@@ -214,3 +214,19 @@ pub fn decompose_goal(goal:&str,available:&[String])->Decomposition{
     let operations:Vec<_>=found.into_iter().collect();let missing=operations.iter().filter(|op|!available.iter().any(|a|a==*op)).cloned().collect::<Vec<_>>();
     let supported=missing.is_empty();Decomposition{operations,missing,supported}
 }
+
+#[derive(Debug,Clone,PartialEq,Eq)]
+pub struct PartialEscalation{pub reuse:Vec<String>,pub unresolved:Vec<String>,pub prompt:String}
+/// Build a narrow model request only when locally executable operations are missing.
+/// Callers pass this prompt to Qwen; AIR's existing operation results remain locked in.
+pub fn partial_escalation(goal:&str,available:&[String])->Option<PartialEscalation>{
+    let plan=decompose_goal(goal,available);
+    if plan.missing.is_empty(){return None}
+    let reuse=plan.operations.into_iter().filter(|op|available.iter().any(|a|a==op)).collect();
+    let unresolved=plan.missing;
+    let prompt=format!(
+        "Resolve only these missing executable operation definitions: {}.\nOriginal goal: {}\nReturn bounded AIR operation IR definitions for the listed operations only. Do not rewrite the goal, regenerate existing operations, or emit a complete application.",
+        unresolved.join(", "),goal
+    );
+    Some(PartialEscalation{reuse,unresolved,prompt})
+}
