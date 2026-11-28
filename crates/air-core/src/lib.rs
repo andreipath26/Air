@@ -79,3 +79,5 @@ pub mod incremental_syntax;
 pub mod sandbox;
 pub mod systems_language;
 pub mod systems_diagnostics;
+
+pub mod systems_dependency;
