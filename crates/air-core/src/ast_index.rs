@@ -167,6 +167,15 @@ mod tests {
     }
 
     #[test]
+    fn systems_grammars_are_indexed_by_the_public_ast_index() {
+        let mut index = AstSymbolIndex::default();
+        assert_eq!(index.update_file("c", "src/main.c", "int add(int a, int b) { return a+b; }").unwrap(), 1);
+        assert_eq!(index.update_file("go", "main.go", "package main\nfunc Run() {}").unwrap(), 1);
+        assert!(index.symbols().any(|symbol| symbol.language == "c" && symbol.name == "add"));
+        assert!(index.symbols().any(|symbol| symbol.language == "go" && symbol.name == "Run"));
+    }
+
+    #[test]
     fn updates_incrementally_and_ranks_matching_context() {
         let mut index = AstSymbolIndex::default();
         index.update_file("rust", "a.rs", "pub fn lookup(key: &str) -> bool {\n}").unwrap();
