@@ -29,3 +29,9 @@ mod integration_tests {
         assert!(scores[0].fired);
     }
 }
+
+pub mod ambiguity;
+pub use ambiguity::{
+    assess_route, has_explicit_trigger, normalized_pair_entropy, AmbiguityAssessment,
+    AmbiguityError, AmbiguityThresholds, RoutingAction,
+};
