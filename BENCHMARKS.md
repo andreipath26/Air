@@ -4,7 +4,16 @@
 
 This report separates current CI checks and a deterministic pipeline smoke from historical pre-loss model results. The smoke uses static snippets and generated AIRW fixtures; Mode B uses `DeterministicMock` with no model. It did not run Gemma, SmolLM, Qwen, or any model on the Dell Latitude 7490.
 
-## Current engine-upgrade validation — 2026-11-28
+## Consolidated validation — 2026-11-28 (latest)
+
+The consolidated coding development branch `feat/neuro-symbolic-dual-gauntlet` contains all 13 integration PRs; source baseline `a23763c538d005283eb0997fe6d00274cd62007e`. No open PRs remained at consolidation. The final validated PR head was `fd235c58afcc1e9aa9841e03e5e2f3d6424b57cc`: [full CI](https://github.com/andreipath26/Air/actions/runs/46194958240), [pipeline smoke](https://github.com/andreipath26/Air/actions/runs/46194958194), [Linux candidates](https://github.com/andreipath26/Air/actions/runs/46194958198) and [branch CI](https://github.com/andreipath26/Air/actions/runs/46194954540) passed. Smoke: 292 workspace tests, zero failures; fuzzy routing 6/6; deterministic Mode A and mock Mode B each 12/12. This is not a real-model or hardware acceptance run. G01-Code, G02-Code and coding P22 remain open.
+
+See [current implementation and deployment boundaries](docs/architecture/current-state.md).
+
+
+Core tests: 159 passed. Workspace count: 292 passed, 0 failed across 13 libtest summaries. The smoke gate now counts standalone libtest summaries only; intentionally failing nested harnesses remain tested. The final run covers real sandboxed Rust compilation and adversarial tests, but its coding pipeline Mode B uses a deterministic mock. No frozen held-out workload or real-model Dell measurement was executed. The earlier measurements below remain historical development evidence, not current performance claims.
+
+## Earlier engine-upgrade validation — 2026-11-28
 
 This fresh GitHub Actions session tested the merged AVX2/BITCOS, grammar/speculative decoding, compiler-repair, and AIRW distillation/AST-index changes on source commit `0ab2ad9fdd1a3da8646348108c38de84577e79f4`.
 
@@ -36,7 +45,7 @@ The local `air-slm` adapter now identifies caller-provided local GGUFs as Gemma 
 - The Qwen integration's [CI workflow run #252](https://github.com/andreipath26/Air/actions/runs/46097252808) and [Rust Coding Pipeline Smoke run #7](https://github.com/andreipath26/Air/actions/runs/46097252832) both passed on PR head `28666737b13a080fcf6233e908e787914d559e5e`.
 - These checks verify the code path, context-clamp assertions, and deterministic test pipeline only. They do not validate model loading/inference, model output quality, or Dell runtime performance.
 
-## Latest CI verification — 2026-11-28
+## Earlier CI verification — 2026-11-28
 
 - CI workflow [run #243](https://github.com/andreipath26/Air/actions/runs/46096786108) completed successfully for head `77c185253b21d37cfadd9f70e88be9e95f5c42c5` (PR merge-ref checkout `da486ae1865e7a31223faf1cdbb518b5d4c74710`). The run summary reports **116 passed, 0 failed**; fuzzy routing passed **6/6**.
 - This validates the tested PR merge ref and its included workspace checks; it does not establish a 12-case hidden-gauntlet score or a combined `>=82/92` acceptance threshold for other branch states.

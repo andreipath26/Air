@@ -43,3 +43,6 @@ This change deliberately adds a separate `InvariantGatedPromotion` trait rather 
 ## Tests
 
 Unit fixtures cover panic-prone paths, unchecked arithmetic, unsafe blocks, dynamic borrow markers, guard/await co-occurrence, malformed syntax, input bounds, clean checked arithmetic, and the requirement for compiler + tests + sandbox attestation.
+
+## Consolidated critic boundary
+The separate adversarial module now provides sandboxed Rust boundary probes and candidate-bound proof via `append_critically_verified`. Static invariant checks remain heuristics; the presence of either proof API does not establish that all CLI outputs or overlay writers use it. See [current state](current-state.md).

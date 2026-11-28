@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "as_of": "2026-11-28",
+  "branch": "feat/neuro-symbolic-dual-gauntlet",
+  "source_baseline": "a23763c538d005283eb0997fe6d00274cd62007e",
+  "validated_pr_head": "fd235c58afcc1e9aa9841e03e5e2f3d6424b57cc",
+  "consolidation": {
+    "merged_prs": 13,
+    "open_prs_at_baseline": 0
+  },
+  "ci": {
+    "runs": [
+      46194958240,
+      46194958194,
+      46194958198,
+      46194954540
+    ],
+    "workspace_passed": 292,
+    "workspace_failed": 0,
+    "core_passed": 159,
+    "fuzzy_passed": 6,
+    "mode_a_passed": 12,
+    "mode_b_passed": 12,
+    "mode_b_backend": "deterministic_mock"
+  },
+  "implementation": {
+    "native_cli": "proposal_only",
+    "hybrid_cli": "proposal_only",
+    "parser_language_entries": 15,
+    "github": "partial",
+    "warm_rust_verifier": "ci_validated_library",
+    "adversarial_critic": "ci_validated_library",
+    "production_learned_airw": "missing"
+  },
+  "gates": {
+    "G01-Code": "open",
+    "G02-Code": "open",
+    "P22-Code": "open"
+  },
+  "deployment_ready": false,
+  "real_model_dell_validated": false,
+  "historical_ledgers": "preserved; no acceptance evidence inferred"
+}

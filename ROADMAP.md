@@ -1,6 +1,13 @@
 # AIR — Adaptive Intelligence Representation
 ## Master research and development roadmap v0.6 (Coding Assistant Deployment Focus)
 
+## Current implementation baseline — 2026-11-28
+
+The consolidated coding development branch `feat/neuro-symbolic-dual-gauntlet` contains all 13 integration PRs; source baseline `a23763c538d005283eb0997fe6d00274cd62007e`. No open PRs remained at consolidation. The final validated PR head was `fd235c58afcc1e9aa9841e03e5e2f3d6424b57cc`: [full CI](https://github.com/andreipath26/Air/actions/runs/46194958240), [pipeline smoke](https://github.com/andreipath26/Air/actions/runs/46194958194), [Linux candidates](https://github.com/andreipath26/Air/actions/runs/46194958198) and [branch CI](https://github.com/andreipath26/Air/actions/runs/46194954540) passed. Smoke: 292 workspace tests, zero failures; fuzzy routing 6/6; deterministic Mode A and mock Mode B each 12/12. This is not a real-model or hardware acceptance run. G01-Code, G02-Code and coding P22 remain open.
+
+See [current implementation and deployment boundaries](docs/architecture/current-state.md).
+
+
 Status: active engineering and research programme; no performance or general-intelligence claims. All targets remain hypotheses until verified by passing acceptance gates.
 
 # v0.6 Scope Directive

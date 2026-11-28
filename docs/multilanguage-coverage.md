@@ -10,16 +10,18 @@ This table separates parser/diagnostic normalization from running a compiler or 
 | SQL | Tree-sitter syntax; bounded supplied-schema table/column checks | Parser errors | No database engine |
 | HTML | Tree-sitter parse; element smoke | HTML/ESLint-compatible JSON adapter | No |
 | CSS | Tree-sitter parse; selector smoke | Stylelint JSON | No |
-| Java | Pending JVM module integration in the target branch | Pending JVM module integration | No |
-| C# | Pending JVM module integration in the target branch | Pending JVM module integration | No |
+| Java | Tree-sitter symbols and signatures | javac/Gradle location and severity | Conditional javac compile probe |
+| C# | Tree-sitter symbols and signatures | .NET diagnostics | Conditional mcs/csc compile probe |
 | C++ | Systems-language grammar/index tests in the target branch | Systems diagnostic parser tests | No native compiler invocation in this language smoke |
 | C | Systems-language grammar/index tests in the target branch | Systems diagnostic parser tests | No native compiler invocation in this language smoke |
 | Bash/Shell | Systems-language grammar/index tests in the target branch | Systems diagnostic parser tests | No shellcheck invocation in this language smoke |
 | Go | Systems-language grammar/index tests in the target branch | Systems diagnostic parser tests | No Go tool invocation in this language smoke |
-| Rust | Existing Tree-sitter index and compiler-repair tests | rustc/Cargo JSON diagnostic tests | No Rust compiler invocation in this language smoke |
+| Rust | Existing Tree-sitter index and compiler-repair tests | rustc/Cargo JSON diagnostic tests | Yes: separate warm verifier and adversarial Rust test harnesses |
 | PHP | Tree-sitter parse; declaration smoke | php -l text; PHPStan/Psalm-style JSON | Optional php lint runner is sandbox-wired; not invoked by default CI |
-| Kotlin | Pending JVM module integration in the target branch | Pending JVM module integration | No |
-| Swift | Pending JVM module integration in the target branch | Pending JVM module integration | No |
+| Kotlin | Tree-sitter symbols and signatures | kotlinc diagnostics | Conditional Kotlin JVM compile probe |
+| Swift | Tree-sitter symbols and signatures | Swift diagnostics | Conditional swift-frontend typecheck |
+
+Enterprise compiler probes run when the corresponding toolchain is available; missing tools return no result rather than proving compiler execution. Kotlin invokes Java directly; Swift uses swift-frontend. This is 15 parser language entries, not 15 validated coding assistants.
 
 ## Bounds and sandboxing
 
