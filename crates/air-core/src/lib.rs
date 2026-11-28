@@ -32,7 +32,6 @@ pub mod probability;
 pub mod packages;
 
 pub mod plan;
-pub mod htn;
 pub mod temporal;
 pub mod compact;
 pub mod verification;
@@ -78,3 +77,11 @@ pub mod compiler_repair;
 pub mod patch;
 pub mod incremental_syntax;
 pub mod sandbox;
+pub mod systems_language;
+pub mod systems_diagnostics;
+
+pub mod systems_dependency;
+
+pub mod polyglot;
+
+pub mod htn;
