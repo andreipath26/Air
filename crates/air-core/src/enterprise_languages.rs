@@ -131,26 +131,39 @@ pub fn parse_text_diagnostics(tool: &'static str, output: &str) -> Vec<CompilerD
     output.lines().take(MAX_LINES).filter_map(|line| {
         if line.len() > MAX_LINE_BYTES { return None; }
         let (location, rest) = line.split_once(": ")?;
-        let (severity, message) = rest.split_once(": ")?;
+        let (severity_and_code, detail) = rest.split_once(": ").unwrap_or((rest, ""));
+        let mut words = severity_and_code.split_whitespace();
+        let severity = words.next()?;
         if !matches!(severity, "error" | "warning" | "note" | "info") { return None; }
+        let trailing = words.collect::<Vec<_>>().join(" ");
+        let combined = if trailing.is_empty() { detail.to_owned() } else if detail.is_empty() { trailing } else { format!("{trailing}: {detail}") };
         let (file, line_no, column) = parse_location(location)?;
-        let (message, code) = split_code(message.trim());
+        let (message, code) = split_code(combined.trim());
         Some(CompilerDiagnostic { tool, file: Some(file), line: Some(line_no), column, severity: severity.to_owned(), code, message: message.to_owned() })
     }).collect()
 }
 
 fn parse_location(location: &str) -> Option<(String, usize, Option<usize>)> {
-    // Greedy file capture permits drive-letter paths and colons in filenames.
-    let mut parts = location.rsplitn(3, ':');
-    let last = parts.next()?;
-    let previous = parts.next()?;
-    let file = parts.next()?;
-    if file.is_empty() { return None; }
-    if let (Ok(line), Ok(column)) = (previous.parse::<usize>(), last.parse::<usize>()) {
-        return (line > 0 && column > 0).then(|| (file.to_owned(), line, Some(column)));
+    if let Some(open) = location.rfind('(') {
+        if location.ends_with(')') {
+            let file = &location[..open];
+            let coordinates = &location[open + 1..location.len() - 1];
+            let (line, column) = coordinates.split_once(',')?;
+            let line = line.parse::<usize>().ok()?;
+            let column = column.parse::<usize>().ok()?;
+            if !file.is_empty() && line > 0 && column > 0 { return Some((file.to_owned(), line, Some(column))); }
+        }
     }
-    let line = previous.parse::<usize>().ok()?;
-    (line > 0).then(|| (file.to_owned(), line, None))
+    // Splitting from the right preserves Windows drive-letter and colon paths.
+    let (prefix, last) = location.rsplit_once(':')?;
+    let number = last.parse::<usize>().ok()?;
+    if number == 0 { return None; }
+    if let Some((file, line)) = prefix.rsplit_once(':') {
+        if let Ok(line) = line.parse::<usize>() {
+            if line > 0 { return Some((file.to_owned(), line, Some(number))); }
+        }
+    }
+    (!prefix.is_empty()).then(|| (prefix.to_owned(), number, None))
 }
 
 fn split_code(message: &str) -> (&str, Option<String>) {
@@ -221,7 +234,9 @@ mod tests {
         let javac = parse_java_diagnostics("src/Main.java:12: error: cannot find symbol");
         assert_eq!(javac[0].line, Some(12));
         let dotnet = parse_dotnet_diagnostics("src/Program.cs(8,4): error CS1002: ; expected");
-        assert!(dotnet.is_empty()); // MSBuild's parenthesized format is intentionally not guessed.
+        assert_eq!(dotnet[0].line, Some(8));
+        assert_eq!(dotnet[0].column, Some(4));
+        assert_eq!(dotnet[0].code.as_deref(), Some("CS1002"));
         let swift = parse_swift_diagnostics("Sources/App.swift:4:7: error: cannot find type");
         assert_eq!(swift[0].column, Some(7));
         let kotlin = parse_kotlin_diagnostics("src/Main.kt:2:3: error: unresolved reference");
