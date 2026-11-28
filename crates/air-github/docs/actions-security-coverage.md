@@ -1,51 +1,32 @@
 # Actions, security, governance, release and deployment coverage
 
-This file describes the current air-github extension module in
-`src/actions_security.rs`. It records the API actions implemented by this module
-and the boundaries that still need a transport or API addition.
+This file describes the integrated air-github Actions/security extension and its current boundaries.
 
-## Implemented REST operations
+## Implemented operations
 
-| Domain | Implemented operations | Notes |
+| Domain | Operations | Safety/permission notes |
 | --- | --- | --- |
-| Actions | List workflows and runs; dispatch; cancel and rerun a run; list run jobs and artifacts | Job logs and artifact bytes require redirect and binary handling, which the JSON client does not expose. |
-| Checks | List check runs and suites; create a check run; create a commit status | Check run details are passed through as JSON to preserve the evolving API schema. |
-| Code scanning | List and dismiss alerts | Requires Code Scanning access and enabled analysis. |
-| Dependabot | List/update alerts; request dependency graph SBOM | Feature enablement and repo permissions control availability. |
-| Secret scanning | List and update alerts | Alert content is sensitive; consumers must avoid leaking it to logs. |
-| Security advisories | List repository advisories and public advisories | Draft/private advisory changes are not yet implemented. |
-| Governance | List/create repository rulesets; list deploy keys; read repository custom-property values | Branch protection writes, key lifecycle, org rulesets and org-wide custom-property updates remain unimplemented. |
-| Releases | List, create and update release metadata | Binary asset upload requires a dedicated upload host and byte-stream transport. |
-| Packages | List user or organization packages | Package version operations and package deletion are not implemented. |
+| Actions | List workflows, runs, jobs, artifacts, and caches; dispatch, cancel, rerun, delete cache; download job/run logs and artifacts | Binary downloads have a 64 MiB maximum, a three-hop redirect limit, HTTPS-only allowlisted storage hosts, and no GitHub token on redirected requests. |
+| Checks | List/get/update Check Runs; list Check Suites; rerequest a Check Run or Suite; list annotations; create Check Runs; list/create commit statuses | Mutations flow through the shared client and honor read-only mode. |
+| Code scanning | List/get alerts and locations; dismiss/reopen alerts; list/get/delete analyses; gzip+base64 upload SARIF; inspect SARIF upload status | SARIF source document cap is 10 MiB. GitHub enforces Advanced Security and code-scanning permissions and server-side SARIF limits. |
+| Dependabot | List/update alerts; request dependency graph SBOM | Feature enablement and repository permissions control availability. |
+| Secret scanning | List/update alerts; read/update organization pattern configurations for push protection; list/get/review delegated repository bypass requests and dismiss a review response | Secret alert values are sensitive. Pattern configuration requires organization administration access; delegated bypass requires reviewer status and relevant repository/org permissions. |
+| Security advisories | List repository and public advisories | Creating/updating private draft advisories remains unimplemented. |
+| Governance | List/create repository rulesets; list deploy keys; read repository custom-property values | Branch protection writes, full ruleset lifecycle, deploy-key lifecycle, and org-wide custom-property APIs remain unimplemented. |
+| Releases | List, create/update metadata, upload one release asset | Upload goes only to the fixed uploads.github.com endpoint, does not follow redirects, and is capped at 64 MiB. |
+| Packages | List packages owned by a user or organization | Package version operations and package deletion remain unimplemented. |
 | Deployments | List/create deployments and create deployment statuses | Environment lifecycle endpoints and status history controls remain unimplemented. |
 
-All mutations use `GitHubClient::rest`; the shared client must enforce the
-read-only policy at the transport layer. GitHub remains authoritative for permission
-checks and may return 403/404 when scopes, repository settings, plan, or installation
-permissions do not allow an operation. The module does not infer that an empty list
-means a feature is disabled.
+Every JSON operation uses GitHubClient::rest; every binary download/upload uses the dedicated bounded transport. Mutations honor the client's read-only policy. GitHub remains authoritative for token scopes, feature settings, plan, repository permissions, organization policy, and reviewer status; callers should surface 403/404 responses instead of treating them as empty results.
 
 ## Explicit gaps
 
-* GitHub Code Quality has no general stable REST resource corresponding to the
-  product feature in the API surface used here. This module does not fabricate a
-  code-quality endpoint. Existing check runs, commit statuses and code-scanning
-  alerts can be read as separate sources.
-* Workflow job logs, artifact downloads and release asset uploads are not JSON
-  operations. Add these after the transport supports bounded streaming downloads,
-  redirect validation, and binary uploads.
-* Environment management, branch-protection writes, full ruleset lifecycle,
-  deploy-key lifecycle, package versions, and repository advisory creation/update
-  are not implemented in this module.
-* Scope discovery and dynamic tool hiding belong in the shared auth/capability
-  registry. This module only surfaces GitHub's normal authorization response.
+* GitHub Code Quality has no general stable REST resource corresponding to the product feature. This module does not invent an endpoint. Check Runs, commit statuses, and code-scanning alerts remain distinct data sources.
+* Log downloads return bounded bytes; ZIP extraction and diagnostic parsing are downstream operations.
+* Release uploads support one bounded asset per request. Resume, multipart uploads, and assets above 64 MiB are unsupported.
+* Environment management, branch protection mutation, full ruleset/deploy-key lifecycle, package versions, and repository advisory authoring remain unimplemented.
+* Push-protection configuration endpoints are organization-level; per-repository pattern configuration is not exposed by the stable endpoint used here.
 
-## Scope and safety notes
+## Redirect and data handling
 
-Use the narrowest token permissions possible. Typical repository operations need
-Actions read/write, Checks read/write, and the relevant security feature permission.
-Governance mutations commonly require administration permissions. Package endpoints
-may need packages access plus organization policy approval. Secret scanning responses
-should be redacted before recording or presenting them. The caller should also enforce
-repository allowlists; API authorization alone does not enforce an Air-specific trust
-policy.
+The binary client disables automatic redirects. It follows at most three Location responses, requires HTTPS on the final host, rejects userinfo and nonstandard ports, and accepts only GitHub asset hosts or approved GitHub artifact storage domains. It sends the bearer token only to the initial API path. Download reads are capped before returning a buffer; callers should still redact any secrets present in log or alert payloads.
