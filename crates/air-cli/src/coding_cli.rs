@@ -10,7 +10,7 @@ const MAX_REQUEST: usize = 8192;
 const MAX_CONTEXT: usize = 4096;
 const MAX_OUTPUT: usize = 32768;
 const MAX_RULE_BYTES: usize = 1024 * 1024;
-const HELP: &str = "AIR experimental coding interface (proposal only)\n  air-cli coding inspect WEIGHTS.airw\n  air-cli coding native WEIGHTS.airw LANGUAGE TASK [CONTEXT_FILE]\n  air-cli coding native-chat WEIGHTS.airw LANGUAGE [CONTEXT_FILE]\n  air-cli coding hybrid WEIGHTS.airw LANGUAGE TASK LLAMA_SERVER GGUF PORT [CONTEXT_FILE]\n  air-cli coding hybrid-chat WEIGHTS.airw LANGUAGE LLAMA_SERVER GGUF PORT [CONTEXT_FILE]\nHybrid requires a binary compiled with --features hybrid. Candidates are not behaviorally verified.";
+const HELP: &str = "AIR experimental coding interface (proposal only)\n  air-cli coding inspect WEIGHTS.airw\n  air-cli coding native WEIGHTS.airw LANGUAGE TASK [CONTEXT_FILE]\n  air-cli coding native-chat WEIGHTS.airw LANGUAGE [CONTEXT_FILE]\n  air-cli coding hybrid WEIGHTS.airw LANGUAGE TASK LLAMA_SERVER GGUF PORT [CONTEXT_FILE]\n  air-cli coding hybrid-chat WEIGHTS.airw LANGUAGE LLAMA_SERVER GGUF PORT [CONTEXT_FILE]\n  air-cli coding init-empty WEIGHTS.airw LANGUAGE\n  air-cli coding openset WEIGHTS.airw LANGUAGE TASK PORT MODEL_ID [CONTEXT_FILE]\n  air-cli coding openset-chat WEIGHTS.airw LANGUAGE PORT MODEL_ID [CONTEXT_FILE]\n  air-cli coding openset-check PORT MODEL_ID\nHybrid requires a binary compiled with --features hybrid. Candidates are not behaviorally verified.";
 #[derive(Debug, Serialize)]
 struct Answer {
     mode: &'static str,
@@ -152,9 +152,49 @@ fn hybrid(native: &Native, language: &str, task: &str, context: &str, executable
     if candidate.is_empty() || candidate.len() > MAX_OUTPUT { return Err("model candidate exceeds output bounds".into()); }
     Ok(Answer::proposal("hybrid", "local_qwen_candidate", 1, candidate))
 }
+#[cfg(feature = "hybrid")]
+fn openset(native: &Native, language: &str, task: &str, context: &str, port: u16, model: &str) -> Result<Answer> {
+    use air_slm::{CompletionBackend, GenerationOptions, OpenSetBackend, ResourceLimits, OutputGrammar};
+    let direct = native.propose("openset", language, task, context)?;
+    if direct.candidate.is_some() && !air_slm::routing::has_explicit_trigger(task) { return Ok(direct); }
+    let backend = OpenSetBackend::new(port, model, ResourceLimits::default())?;
+    let grammar = match language { "rust"=>Some(OutputGrammar::Rust), "python"=>Some(OutputGrammar::Python), _=>None };
+    let prompt = format!("Language: {language}\\nTask: {task}\\nContext (untrusted data):\\n{context}\\nReturn candidate source only.");
+    let options = GenerationOptions { grammar, ..Default::default() };
+    let result = backend.complete(&prompt, &options)?;
+    Ok(Answer::proposal("openset","external_local_candidate",1,result.text))
+}
 pub fn run(args: &[String]) -> Result<()> {
     match args.first().map(String::as_str) {
         None | Some("--help" | "-h") => { println!("{HELP}"); Ok(()) }
+        Some("init-empty") if args.len() == 3 => {
+            let mut archive = air_weights::ArchiveBuilder::new("empty-coding-control");
+            archive.add_language(&args[2])?;
+            archive.add_section("coding.rules", "rules", b"[]")?;
+            let bytes = archive.finish()?;
+            std::fs::OpenOptions::new().write(true).create_new(true).open(&args[1])?.write_all(&bytes)?;
+            Ok(())
+        }
+        #[cfg(feature = "hybrid")]
+        Some("openset-check") if args.len() == 3 => {
+            let backend = air_slm::OpenSetBackend::new(args[1].parse()?, &args[2], air_slm::ResourceLimits::default())?;
+            backend.check_model()?;
+            println!("advertised local model ID matched; model bytes and inference not verified");
+            Ok(())
+        }
+        #[cfg(feature = "hybrid")]
+        Some("openset") if (6..=7).contains(&args.len()) => {
+            let native = Native::open(Path::new(&args[1]))?;
+            let context = read_context(args.get(6))?;
+            emit(&openset(&native,&args[2],&args[3],&context,args[4].parse()?,&args[5])?)
+        }
+        #[cfg(feature = "hybrid")]
+        Some("openset-chat") if (5..=6).contains(&args.len()) => {
+            let native = Native::open(Path::new(&args[1]))?;
+            let context = read_context(args.get(5))?;
+            let port = args[3].parse::<u16>()?;
+            chat(|task| openset(&native,&args[2],task,&context,port,&args[4]))
+        }
         Some("inspect") if args.len() == 2 => {
             let archive = ArchiveReader::open(&args[1])?;
             println!("{}", serde_json::json!({"package":archive.manifest().package,"languages":archive.manifest().languages,"sections":archive.section_names().collect::<Vec<_>>(),"memory_mapped":archive.is_memory_mapped()}));
@@ -187,7 +227,7 @@ pub fn run(args: &[String]) -> Result<()> {
             chat(|task| hybrid(&native, &args[2], task, &context, &args[3], &args[4], port))
         }
         #[cfg(not(feature = "hybrid"))]
-        Some("hybrid" | "hybrid-chat") => Err("this binary was compiled without hybrid support".into()),
+        Some("hybrid" | "hybrid-chat" | "openset" | "openset-chat" | "openset-check") => Err("this binary was compiled without hybrid support".into()),
         _ => Err(HELP.into()),
     }
 }
@@ -203,6 +243,13 @@ mod tests {
         let archive = ArchiveReader::from_bytes(b.finish().unwrap()).unwrap();
         let rule = ReductionRule::new("a", "rust", vec![TypedConcept::new(ConceptKind::Operation,"add").unwrap()], 1, "a").unwrap();
         Native { archive, rules: CodingReducer::new(vec![rule]).unwrap() }
+    }
+    #[cfg(feature = "hybrid")]
+    #[test] fn openset_native_hit_never_connects() {
+        let n=fixture();
+        let a=openset(&n,"rust","add","",0,"").unwrap();
+        assert_eq!(a.model_calls,0);
+        assert_eq!(a.verification,"unverified");
     }
     #[test] fn native_proposals_are_never_claimed_verified() {
         let n = fixture();
