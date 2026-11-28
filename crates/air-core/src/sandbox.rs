@@ -442,26 +442,28 @@ fn build_seccomp_filter(allow_vfork: bool, allow_fork: bool) -> Vec<libc::sock_f
         const SOCK_STREAM: u32 = 1;
         const SOCK_CLOEXEC: u32 = 0x0008_0000;
         const SOCK_NONBLOCK: u32 = 0x0000_0800;
+        let socketpair_deny = SECCOMP_RET_ERRNO
+            | if allow_fork && allow_vfork { libc::E2BIG as u32 } else { libc::EPERM as u32 };
         let socketpair_jump = code.len();
         code.push(jump_eq(libc::SYS_socketpair as u32, 0, 0));
         if allow_fork && allow_vfork {
             code.push(ins(BPF_LD | BPF_W | BPF_ABS, 0, 0, OFF_ARG0));
             code.push(jump_eq(AF_UNIX, 1, 0));
-            code.push(ins(BPF_RET | BPF_K, 0, 0, SECCOMP_RET_ERRNO | libc::EPERM as u32));
+            code.push(ins(BPF_RET | BPF_K, 0, 0, socketpair_deny));
             code.push(ins(BPF_LD | BPF_W | BPF_ABS, 0, 0, OFF_ARG1));
             code.push(ins(BPF_ALU | BPF_AND | BPF_K, 0, 0, !(SOCK_CLOEXEC | SOCK_NONBLOCK)));
             code.push(jump_eq(SOCK_STREAM, 1, 0));
-            code.push(ins(BPF_RET | BPF_K, 0, 0, SECCOMP_RET_ERRNO | libc::EPERM as u32));
+            code.push(ins(BPF_RET | BPF_K, 0, 0, socketpair_deny));
             code.push(ins(BPF_LD | BPF_W | BPF_ABS, 0, 0, OFF_ARG1));
             code.push(ins(BPF_ALU | BPF_AND | BPF_K, 0, 0, !(SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK)));
             code.push(jump_eq(0, 1, 0));
-            code.push(ins(BPF_RET | BPF_K, 0, 0, SECCOMP_RET_ERRNO | libc::EPERM as u32));
+            code.push(ins(BPF_RET | BPF_K, 0, 0, socketpair_deny));
             code.push(ins(BPF_LD | BPF_W | BPF_ABS, 0, 0, OFF_ARG2));
             code.push(jump_eq(0, 1, 0));
-            code.push(ins(BPF_RET | BPF_K, 0, 0, SECCOMP_RET_ERRNO | libc::EPERM as u32));
+            code.push(ins(BPF_RET | BPF_K, 0, 0, socketpair_deny));
             code.push(ins(BPF_RET | BPF_K, 0, 0, SECCOMP_RET_ALLOW));
         } else {
-            code.push(ins(BPF_RET | BPF_K, 0, 0, SECCOMP_RET_ERRNO | libc::EPERM as u32));
+            code.push(ins(BPF_RET | BPF_K, 0, 0, socketpair_deny));
         }
         let socketpair_next = code.len();
         code[socketpair_jump].jf = (socketpair_next - socketpair_jump - 1) as u8;
@@ -1020,7 +1022,7 @@ left.close(); right.close()
 try:
     socket.socketpair(socket.AF_INET, socket.SOCK_STREAM)
 except OSError as error:
-    assert error.errno == errno.EPERM, error
+    assert error.errno == errno.E2BIG, error
 else:
     raise AssertionError('compiler profile allowed AF_INET socketpair')
 print('SANDBOX_SOCKETPAIR_SCOPE=pass')"#;
