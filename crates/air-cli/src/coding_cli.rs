@@ -203,6 +203,20 @@ fn openset_budget(task: &str) -> Result<(u32,u64)> {
 pub fn run(args: &[String]) -> Result<()> {
     match args.first().map(String::as_str) {
         None | Some("--help" | "-h") => { println!("{HELP}"); Ok(()) }
+        #[cfg(feature = "hybrid")]
+        Some("ir-resolve") if args.len() == 5 => {
+            let mut raw=Vec::new();File::open(&args[2])?.take(65537).read_to_end(&mut raw)?;
+            if raw.len()>65536{return Err("operation list too large".into())}
+            let available:Vec<String>=serde_json::from_slice(&raw)?;
+            let plan=air_core::program_ir::partial_escalation(&args[1],&available).ok_or("no missing operation to resolve")?;
+            let (max_new_tokens,timeout)=openset_budget(&plan.prompt)?;
+            let limits=air_slm::ResourceLimits{context_tokens:2048,max_new_tokens,..Default::default()};
+            let backend=air_slm::OpenSetBackend::with_timeout(args[3].parse()?,&args[4],limits,std::time::Duration::from_secs(timeout))?;
+            let options=air_slm::GenerationOptions{max_new_tokens,..Default::default()};
+            let (result,telemetry)=backend.complete_with_telemetry(&plan.prompt,&options)?;
+            println!("{}",serde_json::json!({"status":"unverified_operation_proposal","model_calls":1,"reused":plan.reuse,"requested":plan.unresolved,"candidate":result.text,"telemetry":telemetry}));
+            Ok(())
+        }
         Some("ir-run") if (3..=4).contains(&args.len()) => {
             fn read_json(path: &str) -> Result<Vec<u8>> {
                 let mut raw=Vec::new(); File::open(path)?.take(1_048_577).read_to_end(&mut raw)?;
