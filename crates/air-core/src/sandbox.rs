@@ -642,6 +642,16 @@ pub fn run_sandboxed(
     args: &[std::ffi::OsString],
     config: &SandboxConfig,
 ) -> io::Result<SandboxOutput> {
+    run_sandboxed_with_env(program, args, &[], config)
+}
+
+/// Run a child with explicit environment overrides without weakening isolation.
+pub fn run_sandboxed_with_env(
+    program: impl AsRef<OsStr>,
+    args: &[std::ffi::OsString],
+    environment: &[(std::ffi::OsString, std::ffi::OsString)],
+    config: &SandboxConfig,
+) -> io::Result<SandboxOutput> {
     if config.cpu_seconds == 0 || config.address_space_bytes == 0 || config.file_size_bytes == 0 {
         return Err(io::Error::new(io::ErrorKind::InvalidInput, "sandbox limits must be non-zero"));
     }
@@ -649,6 +659,7 @@ pub fn run_sandboxed(
     let mut command = Command::new(program);
     command
         .args(args)
+        .envs(environment.iter().cloned())
         .current_dir(&config.scratch_dir)
         // rustc, its linker, and many language runtimes use TMPDIR for transient files.
         // Keep those writes inside the Landlock-authorized scratch tree.
@@ -849,6 +860,30 @@ mod tests {
         drop(inherited);
         let mut received = [0u8; 1];
         assert_eq!(receiver.read(&mut received).unwrap_or(0), 0);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn seccomp_allows_pthreads_but_not_process_creation_flags() {
+        const THREAD_FLAGS: u32 = 0x0001_0900;
+        const ALLOWED_THREAD_FLAGS: u32 = 0x003d_0f00;
+        assert_eq!(THREAD_FLAGS & !ALLOWED_THREAD_FLAGS, 0);
+        assert_eq!((THREAD_FLAGS | 0x0020_0000) & !ALLOWED_THREAD_FLAGS, 0);
+        assert_ne!((THREAD_FLAGS | 0x1000_0000) & !ALLOWED_THREAD_FLAGS, 0); // CLONE_NEWUSER
+
+        if !Path::new("/usr/bin/python3").exists() { return; }
+        let root = root();
+        let config = shell_config(&root);
+        let args = [
+            OsString::from("-S"),
+            OsString::from("-c"),
+            OsString::from("import threading; t=threading.Thread(target=lambda: None); t.start(); t.join(); print('thread-ok')"),
+        ];
+        let output = run_sandboxed("/usr/bin/python3", &args, &config).unwrap();
+        assert!(output.status.success(), "pthread clone fallback failed: {}", String::from_utf8_lossy(&output.stdout));
+        assert!(String::from_utf8_lossy(&output.stdout).contains("thread-ok"));
+        assert_eq!(output.enforcement.seccomp, Enforcement::Enforced);
         let _ = std::fs::remove_dir_all(root);
     }
 

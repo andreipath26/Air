@@ -10,6 +10,7 @@ pub enum OutputGrammar {
     Python,
     UnifiedDiff,
     SearchReplace,
+    GitHubToolCall,
 }
 
 impl OutputGrammar {
@@ -20,6 +21,7 @@ impl OutputGrammar {
             Self::Python => PYTHON_GBNF,
             Self::UnifiedDiff => UNIFIED_DIFF_GBNF,
             Self::SearchReplace => crate::patch_protocol::SEARCH_REPLACE_GBNF,
+            Self::GitHubToolCall => crate::github_tool::GITHUB_TOOL_CALL_GBNF,
         }
     }
 
@@ -56,6 +58,11 @@ impl OutputGrammar {
                 first.starts_with("--- ") || first.starts_with("diff --git ")
             }
             Self::SearchReplace => crate::patch_protocol::filter_search_replace(output).is_ok(),
+            Self::GitHubToolCall => serde_json::from_str::<serde_json::Value>(output).ok().is_some_and(|value| {
+                value.as_object().is_some_and(|object| object.len() == 2
+                    && object.get("tool").and_then(serde_json::Value::as_str).is_some()
+                    && object.get("arguments").and_then(serde_json::Value::as_object).is_some())
+            }),
         };
         if !valid {
             return Err(format!("output does not begin with the selected {:?} grammar", self));
@@ -122,7 +129,7 @@ mod tests {
 
     #[test]
     fn all_grammars_have_root_rules_and_structured_start() {
-        for grammar in [OutputGrammar::Rust, OutputGrammar::Python, OutputGrammar::UnifiedDiff, OutputGrammar::SearchReplace] {
+        for grammar in [OutputGrammar::Rust, OutputGrammar::Python, OutputGrammar::UnifiedDiff, OutputGrammar::SearchReplace, OutputGrammar::GitHubToolCall] {
             assert!(grammar.gbnf().starts_with("root ::= "));
             assert!(grammar.gbnf().contains("\n"));
         }
@@ -130,6 +137,8 @@ mod tests {
         assert!(OutputGrammar::Python.filter_output("def answer():\n    return 42").is_ok());
         assert!(OutputGrammar::UnifiedDiff.filter_output("--- a/src.rs\n+++ b/src.rs\n@@ -1 +1 @@\n-old\n+new").is_ok());
         assert!(OutputGrammar::SearchReplace.gbnf().contains("<<<<<<< SEARCH"));
+        assert!(OutputGrammar::GitHubToolCall.gbnf().starts_with("root ::= "));
+        assert!(OutputGrammar::GitHubToolCall.filter_output(r#"{"tool":"repo_get","arguments":{"owner":"x"}}"#).is_ok());
         assert!(OutputGrammar::SearchReplace.filter_output("<<<<<<< SEARCH\nx\n=======\ny\n>>>>>>> REPLACE").is_ok());
     }
 
@@ -141,5 +150,7 @@ mod tests {
         assert!(OutputGrammar::UnifiedDiff.filter_output("This is the patch:\n--- a\n+++ b").is_err());
         assert!(OutputGrammar::UnifiedDiff.filter_output("--- a\n@@ -1 +1 @@\n+x").is_err());
         assert!(OutputGrammar::SearchReplace.filter_output("Here is the patch").is_err());
+        assert!(OutputGrammar::GitHubToolCall.filter_output("Here is the tool call: {} ").is_err());
+        assert!(OutputGrammar::GitHubToolCall.filter_output(r#"{"tool":2,"arguments":{}}"#).is_err());
     }
 }

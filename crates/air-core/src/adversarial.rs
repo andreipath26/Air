@@ -507,6 +507,10 @@ impl RootlessAdversarialRunner {
         config.wall_timeout = self.wall_timeout;
         config.max_output_bytes = 2 * 1024 * 1024;
         if toolchain_spawn {
+            // Match the validated warm-verifier compiler resource profile;
+            // generated test executables retain the stricter runtime limits.
+            config.address_space_bytes = 4 * 1024 * 1024 * 1024;
+            config.file_size_bytes = 128 * 1024 * 1024;
             config.allow_vfork_for_toolchain(true);
             config.allow_fork_for_toolchain(true);
         }
@@ -556,6 +560,8 @@ impl RootlessAdversarialRunner {
             std::fs::write(&source_path, source)?;
             let args = vec![
                 OsString::from("--edition=2021"),
+                OsString::from("--sysroot"),
+                sysroot.as_os_str().to_owned(),
                 OsString::from("--error-format=json"),
                 OsString::from("--test"),
                 OsString::from("--crate-name=air_adversarial_critic"),

@@ -69,7 +69,6 @@ pub mod coding;
 pub mod python_repairs;
 
 pub mod distillation;
-pub mod adversarial;
 pub mod ast_index;
 pub mod dependency_slice;
 
@@ -82,3 +81,18 @@ pub mod systems_language;
 pub mod systems_diagnostics;
 
 pub mod systems_dependency;
+
+pub mod polyglot;
+
+pub mod htn;
+
+pub mod invariants;
+
+pub mod enterprise_languages;
+
+pub mod github_policy;
+pub mod ci_diagnostics;
+
+pub mod hot_swap;
+
+pub mod adversarial;

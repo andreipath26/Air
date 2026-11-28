@@ -124,3 +124,7 @@ Context-aware extraction and multi-teacher trace reconciliation are available. I
 
 ## Automated teacher reconciliation and quantized experiment
 The AMT matrix now has a dependent reconciliation job that checks corpus and teacher identities, builds the reference-validated union and benchmarks it. The quantized workflow resolves and records official upstream commit and LFS hashes on its development push trigger, verifies downloaded bytes, and supports explicit pins for reproduction. See docs/architecture/g01-automation.md. Neither workflow certifies G01.
+
+## Experimental coding CLI distributions
+
+See [Native and Hybrid CLI](docs/architecture/coding-cli.md). Both remain proposal-only pending behavior verification and hardware acceptance.

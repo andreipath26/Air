@@ -32,7 +32,7 @@ jobs:
           from pathlib import Path
 
           output = Path("/tmp/workspace-tests.log").read_text()
-          summaries = re.findall(r"test result: (?:ok|FAILED)\.\s*(\d+) passed;\s*(\d+) failed;", output)
+          summaries = re.findall(r"^test result: (?:ok|FAILED)\.\s*(\d+) passed;\s*(\d+) failed;[^\n]*$", output, re.M)
           passed = sum(int(ok) for ok, _ in summaries)
           failed = sum(int(bad) for _, bad in summaries)
           fuzzy_pass = len(re.findall(r"FUZZY_ROUTE result=pass case=\S+\s*$", output, re.M))
