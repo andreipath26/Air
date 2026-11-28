@@ -86,4 +86,6 @@ pub mod polyglot;
 
 pub mod htn;
 
+pub mod invariants;
+
 pub mod enterprise_languages;
