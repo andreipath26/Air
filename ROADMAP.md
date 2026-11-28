@@ -547,3 +547,14 @@ Reference: https://github.com/vxcontrol/pentagi
 - [ ] Evaluate least-privilege access, explicit approval, isolation, data retention and redaction, and auditable failure handling wherever applicable. Use synthetic or authorized test data only.
 - [ ] Compare lightweight native alternatives against upstream design; measure resource cost and reliability before adoption. Do not blindly fork the stack.
 - [ ] Apply the existing 100x Engineer evidence discipline: source-bound test evidence, independent review, negative tests, stale-evidence invalidation and existing release gates. No unsupported readiness claims.
+
+
+## External architecture research — consolidated references (2026-11-28)
+
+- [ ] **P0 / URGENT — https://github.com/google/skills:** Evaluate Agent Skills as development-time procedural knowledge inputs; compile selected licensed procedures into typed native rules, decision graphs and executable operators. Compare against held-out coding tasks and test generalization; Markdown prompting or retrieval alone does not satisfy the AIR-native weight-replacement gate.
+- [ ] **P1 — https://github.com/firecrawl/firecrawl:** Evaluate local web/document acquisition as an offline corpus preparation step for licensed technical knowledge. Preserve source snapshots, versions and provenance; benchmark learned native representations on held-out tasks without web or conventional model weights at runtime.
+- [ ] **P0 / URGENT — https://github.com/mksglu/context-mode:** Evaluate selective information processing, bounded retrieval, deterministic transforms, incremental computation and native context assembly. Compare task correctness, recall, latency, CPU and RAM on the mandatory Latitude 7490. Do not confuse retrieval or agent middleware with replacement of weights.
+
+All items are research/evaluation targets, not implemented capabilities. Audit current upstream source, licenses and dependencies before adoption; record exact revisions, independently reproduce any claimed benchmarks, compare simpler permissively licensed alternatives, and record explicit adoption/rejection decisions. Google Skills is not a permission system; Firecrawl licensing (including AGPL and component-specific terms) and Context Mode licensing (including Elastic 2.0 restrictions) require review before copying or distribution. Treat external content and skill scripts as untrusted; enforce explicit permissions, isolated execution, privacy and consent, URL validation/SSRF protections where applicable, and source-linked verification. Prefer local-first minimal native components, no mandatory external APIs or unnecessary services. Preserve all existing acceptance criteria and scope. Apply 100x Engineer evidence discipline, including failure and stale-evidence tests, to each adopted component.
+
+Previously recorded 100x Engineer and PentAGI entries remain authoritative where present; no duplication or scope expansion is intended.
