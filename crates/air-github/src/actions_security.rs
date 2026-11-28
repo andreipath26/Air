@@ -452,6 +452,7 @@ mod ingestion_tests {
         bytes.extend_from_slice(filename);
         bytes.extend_from_slice(&compressed);
         let local_offset = 0u32;
+        let directory_offset = bytes.len() as u32;
         bytes.extend_from_slice(&0x0201_4b50u32.to_le_bytes());
         bytes.extend_from_slice(&20u16.to_le_bytes());
         bytes.extend_from_slice(&20u16.to_le_bytes());
@@ -469,7 +470,6 @@ mod ingestion_tests {
         bytes.extend_from_slice(&local_offset.to_le_bytes());
         bytes.extend_from_slice(filename);
         let directory_size = 46u32 + filename.len() as u32;
-        let directory_offset = bytes.len() as u32;
         bytes.extend_from_slice(&0x0605_4b50u32.to_le_bytes());
         bytes.extend_from_slice(&[0; 4]);
         bytes.extend_from_slice(&1u16.to_le_bytes());
