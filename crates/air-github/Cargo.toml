@@ -8,5 +8,7 @@ description = "Lightweight, local-first GitHub REST and GraphQL client for AIR"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-air-core = { path = "../air-core" }
+base64 = "0.22"
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+
+air-core = { path = "../air-core" }
