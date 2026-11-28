@@ -76,4 +76,5 @@ pub mod compiler_repair;
 
 pub mod patch;
 pub mod incremental_syntax;
+pub mod enterprise_languages;
 pub mod sandbox;
