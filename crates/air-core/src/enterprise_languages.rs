@@ -272,7 +272,15 @@ pub fn run_sandboxed_compiler_probe(language: EnterpriseLanguage) -> std::io::Re
             EnterpriseLanguage::Swift => "probe.swiftmodule",
         });
         let mut args: Vec<OsString> = match language {
-            EnterpriseLanguage::Java => vec!["-proc:none".into(), "-d".into(), output_dir.as_os_str().into(), source_path.as_os_str().into()],
+            EnterpriseLanguage::Java => vec![
+                "-J-XX:+UseSerialGC".into(),
+                "-J-XX:ActiveProcessorCount=1".into(),
+                "-J-XX:CICompilerCount=1".into(),
+                "-proc:none".into(),
+                "-d".into(),
+                output_dir.as_os_str().into(),
+                source_path.as_os_str().into(),
+            ],
             EnterpriseLanguage::CSharp if program.file_name().and_then(|name| name.to_str()) == Some("mcs") =>
                 vec!["-target:library".into(), format!("-out:{}", output_file.display()).into(), source_path.as_os_str().into()],
             EnterpriseLanguage::CSharp =>
