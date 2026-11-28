@@ -435,10 +435,12 @@ fn build_seccomp_filter(allow_vfork: bool, allow_fork: bool) -> Vec<libc::sock_f
             code.push(jump_eq(libc::SYS_vfork as u32, 0, 1));
             code.push(ins(BPF_RET | BPF_K, 0, 0, SECCOMP_RET_ERRNO | libc::EPERM as u32));
         }
-        // Rust's trusted compiler process launch uses an AF_UNIX socketpair for
-        // exec-error reporting. Temporarily allow any AF_UNIX type with protocol 0
-        // in compiler mode while keeping network socketpairs denied.
+        // Rust's trusted compiler process launch uses AF_UNIX/SOCK_SEQPACKET for
+        // its CLOEXEC exec-error channel. Keep this exact local channel and protocol.
         const AF_UNIX: u32 = 1;
+        const SOCK_SEQPACKET: u32 = 5;
+        const SOCK_CLOEXEC: u32 = 0x0008_0000;
+        const SOCK_NONBLOCK: u32 = 0x0000_0800;
         let socketpair_deny = SECCOMP_RET_ERRNO
             | if allow_fork && allow_vfork { libc::E2BIG as u32 } else { libc::EPERM as u32 };
         let socketpair_jump = code.len();
@@ -446,6 +448,14 @@ fn build_seccomp_filter(allow_vfork: bool, allow_fork: bool) -> Vec<libc::sock_f
         if allow_fork && allow_vfork {
             code.push(ins(BPF_LD | BPF_W | BPF_ABS, 0, 0, OFF_ARG0));
             code.push(jump_eq(AF_UNIX, 1, 0));
+            code.push(ins(BPF_RET | BPF_K, 0, 0, socketpair_deny));
+            code.push(ins(BPF_LD | BPF_W | BPF_ABS, 0, 0, OFF_ARG1));
+            code.push(ins(BPF_ALU | BPF_AND | BPF_K, 0, 0, !(SOCK_CLOEXEC | SOCK_NONBLOCK)));
+            code.push(jump_eq(SOCK_SEQPACKET, 1, 0));
+            code.push(ins(BPF_RET | BPF_K, 0, 0, socketpair_deny));
+            code.push(ins(BPF_LD | BPF_W | BPF_ABS, 0, 0, OFF_ARG1));
+            code.push(ins(BPF_ALU | BPF_AND | BPF_K, 0, 0, !(SOCK_SEQPACKET | SOCK_CLOEXEC | SOCK_NONBLOCK)));
+            code.push(jump_eq(0, 1, 0));
             code.push(ins(BPF_RET | BPF_K, 0, 0, socketpair_deny));
             code.push(ins(BPF_LD | BPF_W | BPF_ABS, 0, 0, OFF_ARG2));
             code.push(jump_eq(0, 1, 0));
@@ -495,6 +505,12 @@ fn build_seccomp_filter(allow_vfork: bool, allow_fork: bool) -> Vec<libc::sock_f
             libc::SYS_perf_event_open,
         ];
         for syscall_nr in denied {
+            if allow_fork
+                && allow_vfork
+                && (*syscall_nr == libc::SYS_sendmsg || *syscall_nr == libc::SYS_recvmsg)
+            {
+                continue;
+            }
             code.push(jump_eq(*syscall_nr as u32, 0, 1));
             code.push(ins(BPF_RET | BPF_K, 0, 0, SECCOMP_RET_ERRNO | libc::EPERM as u32));
         }
@@ -1006,7 +1022,10 @@ fn main() {
         config.allow_vfork_for_toolchain(true);
         config.allow_fork_for_toolchain(true);
         let script = r#"import errno, socket
-left, right = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)
+left, right = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+left.sendmsg([b'x'])
+data, ancillary, flags, address = right.recvmsg(1)
+assert data == b'x', data
 left.close(); right.close()
 try:
     socket.socketpair(socket.AF_INET, socket.SOCK_STREAM)
@@ -1042,6 +1061,26 @@ print('SANDBOX_SOCKETPAIR_SCOPE=pass')"#;
         ];
         let output = run_sandboxed("/usr/bin/python3", &args, &config).unwrap();
         assert!(!output.status.success(), "strict sandbox allowed socketpair");
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn strict_default_blocks_send_and_recv_message_syscalls() {
+        if !Path::new("/usr/bin/python3").exists() {
+            return;
+        }
+        let root = root();
+        let config = shell_config(&root);
+        let script = format!(
+            "import ctypes, errno; libc=ctypes.CDLL(None, use_errno=True); calls=[{}, {}];\nfor nr in calls:\n ctypes.set_errno(0); result=libc.syscall(nr, -1, 0, 0); error=ctypes.get_errno(); assert result == -1 and error == errno.EPERM, (nr, result, error)\nprint('STRICT_SEND_RECV_DENY=pass')",
+            libc::SYS_sendmsg,
+            libc::SYS_recvmsg,
+        );
+        let args = [OsString::from("-S"), OsString::from("-c"), OsString::from(script)];
+        let output = run_sandboxed("/usr/bin/python3", &args, &config).unwrap();
+        assert!(output.status.success(), "strict send/recv denial failed: {}", String::from_utf8_lossy(&output.stderr));
+        assert!(String::from_utf8_lossy(&output.stdout).contains("STRICT_SEND_RECV_DENY=pass"));
         let _ = std::fs::remove_dir_all(root);
     }
 
