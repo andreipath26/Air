@@ -275,7 +275,8 @@ pub fn run_sandboxed_compiler_probe(language: EnterpriseLanguage) -> std::io::Re
             EnterpriseLanguage::Java => vec![
                 "-J-XX:+UseSerialGC".into(),
                 "-J-XX:ActiveProcessorCount=1".into(),
-                "-J-XX:CICompilerCount=1".into(),
+                "-J-XX:CICompilerCount=2".into(),
+                "-J-Xint".into(),
                 "-proc:none".into(),
                 "-d".into(),
                 output_dir.as_os_str().into(),
