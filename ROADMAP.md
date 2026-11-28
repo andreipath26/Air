@@ -534,3 +534,16 @@ Reference: https://github.com/deadinternetstudios/100x-engineer-skill — audit 
 - [ ] Use isolated parallel workstreams, incremental verification/caching, resource-aware local reviewers where suitable, and reproducible release reports. Evaluate SMT/TLA+ only where justified.
 - [ ] Project-specific scope: AIR-native Rust verifier; bounded state exploration, contracts, mutation tests and source-bound evidence; compare CPU cost and standalone coding quality on Latitude 7490. Conventional LLM reviewers are optional evaluation aids only and cannot satisfy the weight-replacement gate.
 - [ ] Acceptance: demonstrate that intentional defects and stale/missing evidence block completion, independent findings are resolved, and all existing project acceptance gates pass. Record exact commit, environment, test results and limitations; no unsupported readiness claims.
+
+
+## P1 — PentAGI architectural reference and evaluation
+
+**Priority: P1. Status: planned research; not implemented or validated.**
+
+Reference: https://github.com/vxcontrol/pentagi
+
+- [ ] Review upstream source, architecture, licensing (including NOTICE and separately licensed components), dependency footprint and security claims; document reproducible findings and adoption/rejection decisions.
+- [ ] Project-specific scope: Evaluate supervision and deterministic task accountability as optional coding-system evaluation infrastructure, not as the intelligence representation itself. Preserve native weight-free runtime acceptance criteria and CPU-first targets; benchmark overhead.
+- [ ] Evaluate least-privilege access, explicit approval, isolation, data retention and redaction, and auditable failure handling wherever applicable. Use synthetic or authorized test data only.
+- [ ] Compare lightweight native alternatives against upstream design; measure resource cost and reliability before adoption. Do not blindly fork the stack.
+- [ ] Apply the existing 100x Engineer evidence discipline: source-bound test evidence, independent review, negative tests, stale-evidence invalidation and existing release gates. No unsupported readiness claims.
