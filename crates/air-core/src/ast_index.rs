@@ -49,7 +49,7 @@ pub fn extract_signatures(language: &str, file: &str, source: &str) -> Result<Ve
     }
     if let Some(grammar) = crate::polyglot::CodeLanguage::from_id(language) {
         let parsed = crate::polyglot::parse(grammar, source).map_err(|_| AstIndexError::InvalidLanguage)?;
-        return Ok(parsed.symbols().into_iter().map(|s| AstSymbol { language: s.language, file: file.to_owned(), kind: s.kind, name: s.name, signature: s.signature }).collect());
+        return Ok(parsed.symbols().into_iter().map(|s| AstSymbol { language: s.language, file: file.to_owned(), kind: s.kind, name: s.name, signature: if language == "python" { s.signature.trim_end_matches(':').trim_end().to_owned() } else { s.signature } }).collect());
     }
     if language != "python" {
         let grammar = match language {
