@@ -10,7 +10,7 @@ const MAX_REQUEST: usize = 8192;
 const MAX_CONTEXT: usize = 4096;
 const MAX_OUTPUT: usize = 32768;
 const MAX_RULE_BYTES: usize = 1024 * 1024;
-const HELP: &str = "AIR experimental coding interface (proposal only)\n  air-cli coding inspect WEIGHTS.airw\n  air-cli coding learn-procedure NAME SAMPLES.json OUTPUT.airw\n  air-cli coding native WEIGHTS.airw LANGUAGE 'compose NAME: a b CAPABILITY'\n  air-cli coding native WEIGHTS.airw LANGUAGE TASK [CONTEXT_FILE]\n  air-cli coding native-chat WEIGHTS.airw LANGUAGE [CONTEXT_FILE]\n  air-cli coding hybrid WEIGHTS.airw LANGUAGE TASK LLAMA_SERVER GGUF PORT [CONTEXT_FILE]\n  air-cli coding hybrid-chat WEIGHTS.airw LANGUAGE LLAMA_SERVER GGUF PORT [CONTEXT_FILE]\n  air-cli coding init-empty WEIGHTS.airw LANGUAGE\n  air-cli coding openset WEIGHTS.airw LANGUAGE TASK PORT MODEL_ID [CONTEXT_FILE]\n  air-cli coding openset-chat WEIGHTS.airw LANGUAGE PORT MODEL_ID [CONTEXT_FILE]\n  air-cli coding openset-check PORT MODEL_ID\nHybrid requires a binary compiled with --features hybrid. Candidates are not behaviorally verified.";
+const HELP: &str = "AIR experimental coding interface (proposal only)\n  air-cli coding inspect WEIGHTS.airw\n  air-cli coding ir-run PROGRAM.json INPUTS.json [CAPABILITIES.json]\n  air-cli coding ir-decompose GOAL AVAILABLE_OPS.json\n  air-cli coding ir-resolve GOAL AVAILABLE_OPS.json PORT QWEN_MODEL_ID\n  air-cli coding ir-run PROGRAM.json INPUTS.json [CAPABILITIES.json]\n  air-cli coding ir-decompose GOAL AVAILABLE_OPS.json\n  air-cli coding learn-procedure NAME SAMPLES.json OUTPUT.airw\n  air-cli coding native WEIGHTS.airw LANGUAGE 'compose NAME: a b CAPABILITY'\n  air-cli coding native WEIGHTS.airw LANGUAGE TASK [CONTEXT_FILE]\n  air-cli coding native-chat WEIGHTS.airw LANGUAGE [CONTEXT_FILE]\n  air-cli coding hybrid WEIGHTS.airw LANGUAGE TASK LLAMA_SERVER GGUF PORT [CONTEXT_FILE]\n  air-cli coding hybrid-chat WEIGHTS.airw LANGUAGE LLAMA_SERVER GGUF PORT [CONTEXT_FILE]\n  air-cli coding init-empty WEIGHTS.airw LANGUAGE\n  air-cli coding openset WEIGHTS.airw LANGUAGE TASK PORT MODEL_ID [CONTEXT_FILE]\n  air-cli coding openset-chat WEIGHTS.airw LANGUAGE PORT MODEL_ID [CONTEXT_FILE]\n  air-cli coding openset-check PORT MODEL_ID\nHybrid requires a binary compiled with --features hybrid. Candidates are not behaviorally verified.";
 #[derive(Debug, Serialize)]
 struct Answer {
     mode: &'static str,
@@ -203,6 +203,41 @@ fn openset_budget(task: &str) -> Result<(u32,u64)> {
 pub fn run(args: &[String]) -> Result<()> {
     match args.first().map(String::as_str) {
         None | Some("--help" | "-h") => { println!("{HELP}"); Ok(()) }
+        #[cfg(feature = "hybrid")]
+        Some("ir-resolve") if args.len() == 5 => {
+            let mut raw=Vec::new();File::open(&args[2])?.take(65537).read_to_end(&mut raw)?;
+            if raw.len()>65536{return Err("operation list too large".into())}
+            let available:Vec<String>=serde_json::from_slice(&raw)?;
+            let plan=air_core::program_ir::partial_escalation(&args[1],&available).ok_or("no missing operation to resolve")?;
+            if !args[4].to_ascii_lowercase().contains("qwen"){return Err("ir-resolve requires a Qwen model ID".into())}
+            let (max_new_tokens,timeout)=openset_budget(&plan.prompt)?;
+            let limits=air_slm::ResourceLimits{context_tokens:2048,max_new_tokens,..Default::default()};
+            let backend=air_slm::OpenSetBackend::with_timeout(args[3].parse()?,&args[4],limits,std::time::Duration::from_secs(timeout))?;
+            let options=air_slm::GenerationOptions{max_new_tokens,..Default::default()};
+            let (result,telemetry)=backend.complete_with_telemetry(&plan.prompt,&options)?;
+            println!("{}",serde_json::json!({"status":"unverified_operation_proposal","model_calls":1,"reused":plan.reuse,"requested":plan.unresolved,"candidate":result.text,"telemetry":telemetry}));
+            Ok(())
+        }
+        Some("ir-run") if (3..=4).contains(&args.len()) => {
+            fn read_json(path: &str) -> Result<Vec<u8>> {
+                let mut raw=Vec::new(); File::open(path)?.take(1_048_577).read_to_end(&mut raw)?;
+                if raw.len()>1_048_576{return Err("IR file limit".into())} Ok(raw)
+            }
+            let program:air_core::program_ir::Program=serde_json::from_slice(&read_json(&args[1])?)?;
+            let inputs:std::collections::BTreeMap<String,air_core::program_ir::Value>=serde_json::from_slice(&read_json(&args[2])?)?;
+            let caps=if args.len()==4 {serde_json::from_slice(&read_json(&args[3])?)?} else {air_core::program_ir::CapabilityRegistry::default()};
+            let report=air_core::program_ir::execute(&program,inputs,&caps)?;
+            println!("{}",serde_json::json!({"variables":report.variables,"events":report.events,"result":report.result,"steps":report.steps}));
+            Ok(())
+        }
+        Some("ir-decompose") if args.len() == 3 => {
+            let mut raw=Vec::new();File::open(&args[2])?.take(65537).read_to_end(&mut raw)?;
+            if raw.len()>65536{return Err("operation list too large".into())}
+            let available:Vec<String>=serde_json::from_slice(&raw)?;
+            let plan=air_core::program_ir::partial_escalation(&args[1],&available);
+            println!("{}",serde_json::to_string(&plan.map(|p|serde_json::json!({"reuse":p.reuse,"unresolved":p.unresolved,"qwen_prompt":p.prompt})))?);
+            Ok(())
+        }
         Some("learn-procedure") if args.len() == 4 => {
             let mut raw=Vec::new();
             File::open(&args[2])?.take(65537).read_to_end(&mut raw)?;

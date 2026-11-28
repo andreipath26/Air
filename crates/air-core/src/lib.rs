@@ -98,3 +98,5 @@ pub mod hot_swap;
 pub mod adversarial;
 
 pub mod executable_coding;
+
+pub mod program_ir;
