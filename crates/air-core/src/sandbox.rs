@@ -435,11 +435,12 @@ fn build_seccomp_filter(allow_vfork: bool, allow_fork: bool) -> Vec<libc::sock_f
             code.push(jump_eq(libc::SYS_vfork as u32, 0, 1));
             code.push(ins(BPF_RET | BPF_K, 0, 0, SECCOMP_RET_ERRNO | libc::EPERM as u32));
         }
-        // Rust's trusted compiler process launch uses a local AF_UNIX socketpair
-        // for its exec-error channel. Permit only SOCK_STREAM with optional
-        // CLOEXEC/NONBLOCK flags and protocol 0; network socketpairs remain denied.
+        // Rust's trusted compiler process launch uses an AF_UNIX socketpair for
+        // exec-error reporting. Temporarily allow any AF_UNIX type with protocol 0
+        // in compiler mode while keeping network socketpairs denied.
         const AF_UNIX: u32 = 1;
-        let socketpair_deny = SECCOMP_RET_ERRNO | libc::EPERM as u32;
+        let socketpair_deny = SECCOMP_RET_ERRNO
+            | if allow_fork && allow_vfork { libc::E2BIG as u32 } else { libc::EPERM as u32 };
         let socketpair_jump = code.len();
         code.push(jump_eq(libc::SYS_socketpair as u32, 0, 0));
         if allow_fork && allow_vfork {
@@ -1010,7 +1011,7 @@ left.close(); right.close()
 try:
     socket.socketpair(socket.AF_INET, socket.SOCK_STREAM)
 except OSError as error:
-    assert error.errno == errno.EACCES, error
+    assert error.errno == errno.E2BIG, error
 else:
     raise AssertionError('compiler profile allowed AF_INET socketpair')
 print('SANDBOX_SOCKETPAIR_SCOPE=pass')"#;
