@@ -56,10 +56,12 @@ fn path_and_line(line: &str) -> (Option<String>, Option<usize>) {
         }
     }
     if let Some(index) = line.find("file=") {
-        let rest = &line[index..];
-        if let Some((path, line_number)) = clean_candidate(rest.split_whitespace().next().unwrap_or(rest)) {
-            if language_for_path(&path).is_some() { return (Some(path), line_number); }
-        }
+        let rest = &line[index + "file=".len()..];
+        let path = rest.split([',', ' ', ':']).next().unwrap_or("").to_owned();
+        let line_number = line[index..].split("line=").nth(1)
+            .and_then(|tail| tail.split(|c: char| !c.is_ascii_digit()).next())
+            .and_then(|number| number.parse().ok());
+        if language_for_path(&path).is_some() { return (Some(path), line_number); }
     }
     (None, None)
 }
