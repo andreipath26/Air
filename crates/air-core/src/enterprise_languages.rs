@@ -59,7 +59,7 @@ pub fn extract_symbols(language: EnterpriseLanguage, file: &str, source: &str) -
     if language == EnterpriseLanguage::Kotlin {
         let mut parser = tree_sitter_kotlin_runtime::Parser::new();
         let grammar = tree_sitter_kotlin::language();
-        parser.set_language(&grammar).map_err(|error| ParseError(format!("kotlin grammar setup failed: {error}")))?;
+        parser.set_language(grammar).map_err(|error| ParseError(format!("kotlin grammar setup failed: {error}")))?;
         let tree = parser.parse(source, None).ok_or_else(|| ParseError("tree-sitter parse was cancelled".into()))?;
         visit_kotlin(tree.root_node(), source, file, language, &mut symbols);
     } else {
