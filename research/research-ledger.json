@@ -1186,5 +1186,16 @@
       "group": "Model transcompilation",
       "status": "audit_pending"
     }
-  ]
+  ],
+  "current_coding_status": {
+    "source": "coding-status.json",
+    "scope": "Track A coding implementation and CI evidence; historical phase percentages and hypothesis statuses are not deployment measurements",
+    "baseline": "a23763c538d005283eb0997fe6d00274cd62007e",
+    "deployment_ready": false,
+    "open_gates": [
+      "G01-Code",
+      "G02-Code",
+      "P22-Code"
+    ]
+  }
 }

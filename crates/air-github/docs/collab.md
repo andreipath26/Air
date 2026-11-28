@@ -60,3 +60,6 @@ cannot be inferred.
 The module percent-encodes user-controlled REST path components and leaves GraphQL
 values in the variables object. Write operations are passed through the shared
 client, where read-only policy must reject mutations before network dispatch.
+
+## Consolidated integration boundary
+The coding development branch integrates the typed GitHub policy/routing and CI diagnostics changes from PR #53. The capability catalog distinguishes partial, experimental and catalog-only entries; permission discovery does not imply exhaustive endpoint coverage. See [current implementation status](../../../docs/architecture/current-state.md). No live-service acceptance or exhaustive API coverage is claimed.

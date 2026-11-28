@@ -30,3 +30,6 @@ Every JSON operation uses GitHubClient::rest; every binary download/upload uses 
 ## Redirect and data handling
 
 The binary client disables automatic redirects. It follows at most three Location responses, requires HTTPS on the final host, rejects userinfo and nonstandard ports, and accepts only GitHub asset hosts or approved GitHub artifact storage domains. It sends the bearer token only to the initial API path. Download reads are capped before returning a buffer; callers should still redact any secrets present in log or alert payloads.
+
+## Consolidated integration boundary
+The coding development branch integrates the typed GitHub policy/routing and CI diagnostics changes from PR #53. The capability catalog distinguishes partial, experimental and catalog-only entries; permission discovery does not imply exhaustive endpoint coverage. See [current implementation status](../../../docs/architecture/current-state.md). No live-service acceptance or exhaustive API coverage is claimed.

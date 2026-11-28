@@ -38,7 +38,7 @@ It also requires the static scan to report no findings and binds the proof to a 
 
 ## Distillation boundary
 
-This change deliberately adds a separate `InvariantGatedPromotion` trait rather than editing `OverlayStore::append_verified`. The open AIRW distillation/adversarial-verification work in PR #35 changes that same promotion path. Until the gate is explicitly integrated with that path, this module is an independently testable promotion boundary and does not make the existing public overlay API invariant-gated. Do not claim delta archive promotion is globally protected by this scanner yet.
+This change deliberately adds a separate `InvariantGatedPromotion` trait rather than editing `OverlayStore::append_verified`. The adversarial verification work from PR #35 is now merged through #54. The invariant-gated trait remains distinct from the critic-gated overlay entry point. Until applications explicitly integrate both checks, this module is an independently testable promotion boundary and does not make the existing public overlay API invariant-gated. Do not claim delta archive promotion is globally protected by this scanner yet.
 
 ## Tests
 

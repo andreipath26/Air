@@ -63,3 +63,6 @@ Leaving the default configuration in place makes all three operations fail close
 with `ApiError::Unsupported` before a request is sent. Network behavior can be
 tested using an injected `CopilotBridgeTransport` mock without reaching a remote
 service.
+
+## Consolidated integration boundary
+The coding development branch integrates the typed GitHub policy/routing and CI diagnostics changes from PR #53. The capability catalog distinguishes partial, experimental and catalog-only entries; permission discovery does not imply exhaustive endpoint coverage. See [current implementation status](../../../docs/architecture/current-state.md). No live-service acceptance or exhaustive API coverage is claimed.

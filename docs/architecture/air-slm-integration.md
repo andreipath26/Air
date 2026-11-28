@@ -1,10 +1,10 @@
 # AIR local coding SLM integration contract
 
-Status: design proposal. This distinguishes AIR's generic local-model path from the coding SLM integration still to be implemented. It does not claim Gemma 4 E2B or SmolLM3 3B has been run or benchmarked.
+Status: historical design contract, partially implemented on the consolidated coding branch. See [current state](current-state.md).
 
 ## Current repository boundary
 
-The workspace contains `air-core`, `air-cli`, and `air-bench`; there is no `air-slm` crate. The README documents an operator-started generic llama.cpp loopback server for factual-query and extraction prototypes. That is not a coding Graphmaster adapter, lazy model manager, model-specific Gemma/SmolLM integration, or verified patch path. No `deep` / `!` escalation contract is implemented.
+The workspace includes air-slm, air-neural, air-weights and air-github alongside core, CLI and benchmark crates. The optional hybrid CLI uses the bounded local runner and can produce unverified proposals. The deterministic mock is tested; real Gemma, SmolLM and Qwen inference on the Dell remains unvalidated. The remaining design sections describe requirements, not completed features.
 
 ## Purpose and operating modes
 
