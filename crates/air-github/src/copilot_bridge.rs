@@ -273,13 +273,15 @@ impl CopilotBridge {
             return Err(ApiError::InvalidInput("job id must contain 1–256 bytes".into()));
         }
         let (owner, repo) = repository.split_once('/').expect("repository validated by ensure_enabled");
-        let route = format!(
-            "v1/copilot/repos/{}/{}/jobs/{}",
-            path_segment(owner),
-            path_segment(repo),
-            path_segment(job_id)
-        );
-        let url = self.bridge_url(&route)?;
+        let url = self.bridge_url_segments(&[
+            "v1",
+            "copilot",
+            "repos",
+            owner,
+            repo,
+            "jobs",
+            job_id,
+        ])?;
         let value = self
             .transport
             .get_json(&url, self.config.bridge_token.as_deref())?;
@@ -324,12 +326,16 @@ impl CopilotBridge {
     }
 
     fn bridge_url(&self, route: &str) -> Result<String> {
+        let segments: Vec<&str> = route.split('/').filter(|part| !part.is_empty()).collect();
+        self.bridge_url_segments(&segments)
+    }
+
+    fn bridge_url_segments(&self, suffix: &[&str]) -> Result<String> {
         let endpoint = self.config.endpoint.as_deref().ok_or_else(|| {
             ApiError::InvalidInput("Copilot bridge endpoint is not configured".into())
         })?;
         let mut base = Url::parse(endpoint)
             .map_err(|e| ApiError::InvalidInput(format!("invalid bridge URL: {e}")))?;
-        let suffix = route.split('/').filter(|part| !part.is_empty());
         {
             let mut segments = base
                 .path_segments_mut()
@@ -419,26 +425,6 @@ fn validate_intent(intent: &str, metadata: &Value) -> Result<()> {
     Ok(())
 }
 
-fn path_segment(value: &str) -> String {
-    let mut encoded = String::with_capacity(value.len());
-    for byte in value.bytes() {
-        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
-            encoded.push(byte as char);
-        } else {
-            encoded.push('%');
-            encoded.push(hex(byte >> 4));
-            encoded.push(hex(byte & 0x0f));
-        }
-    }
-    encoded
-}
-
-fn hex(nibble: u8) -> char {
-    match nibble {
-        0..=9 => (b'0' + nibble) as char,
-        _ => (b'A' + nibble - 10) as char,
-    }
-}
 
 #[cfg(test)]
 mod tests {
