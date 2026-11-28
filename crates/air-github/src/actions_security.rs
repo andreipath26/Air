@@ -128,7 +128,11 @@ pub fn create_check_run(
 ) -> Result<Value> {
     let mut body = json!({"name": name, "head_sha": head_sha});
     if let (Some(target), Some(source)) = (body.as_object_mut(), details.as_object()) {
-        target.extend(source.clone());
+        for (key, value) in source {
+            if key != "name" && key != "head_sha" {
+                target.insert(key.clone(), value.clone());
+            }
+        }
     }
     let path = repository_path(owner, repo, "/check-runs");
     client.rest(Method::POST, &path, Some(body))
@@ -274,12 +278,18 @@ pub fn update_release(client: &GitHubClient, owner: &str, repo: &str, release_id
     client.rest(Method::PATCH, &path, Some(release))
 }
 
+/// The two supported package owner kinds for the package listing endpoint.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PackageOwnerKind {
+    User,
+    Organization,
+}
+
 /// List packages owned by a user or organization. Package access is plan/visibility scoped.
-pub fn list_packages(client: &GitHubClient, owner_kind: &str, owner: &str, package_type: &str, per_page: u8, page: u32) -> Result<Value> {
+pub fn list_packages(client: &GitHubClient, owner_kind: PackageOwnerKind, owner: &str, package_type: &str, per_page: u8, page: u32) -> Result<Value> {
     let collection = match owner_kind {
-        "user" => format!("/users/{}/packages", segment(owner)),
-        "org" => format!("/orgs/{}/packages", segment(owner)),
-        _ => format!("/unsupported-owner/{}", segment(owner)),
+        PackageOwnerKind::User => format!("/users/{}/packages", segment(owner)),
+        PackageOwnerKind::Organization => format!("/orgs/{}/packages", segment(owner)),
     };
     let path = format!("{}?package_type={}&per_page={}&page={}", collection, segment(package_type), per_page.clamp(1, 100), page.max(1));
     client.rest(Method::GET, &path, None)
