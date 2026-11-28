@@ -44,8 +44,9 @@ fn identifier_after<'a>(line: &'a str, keyword: &str) -> Option<&'a str> {
 /// Extracts declaration signatures without parsing or retaining function bodies.
 /// This intentionally small scanner is deterministic and useful for prompt context.
 pub fn extract_signatures(language: &str, file: &str, source: &str) -> Result<Vec<AstSymbol>, AstIndexError> {
-    if !matches!(language, "rust" | "python") {
+    if language != "python" {
         let grammar = match language {
+            "rust" => crate::systems_language::SystemsLanguage::Rust,
             "c" => crate::systems_language::SystemsLanguage::C,
             "cpp" => crate::systems_language::SystemsLanguage::Cpp,
             "go" => crate::systems_language::SystemsLanguage::Go,
@@ -158,7 +159,7 @@ mod tests {
 
     #[test]
     fn extracts_rust_and_python_public_signatures() {
-        let rust = extract_signatures("rust", "src/lib.rs", "pub struct Store {\npub trait Lookup {\nasync fn find(&self, key: &str) -> Option<Value> {\nenum State {").unwrap();
+        let rust = extract_signatures("rust", "src/lib.rs", "pub struct Store { value: i32 }\npub trait Lookup { async fn find(&self, key: &str) -> Option<String>; }\nenum State { Ready }\npub async fn run() {}").unwrap();
         assert_eq!(rust.len(), 4);
         assert!(rust.iter().any(|s| s.kind == "trait" && s.name == "Lookup"));
         let python = extract_signatures("python", "app.py", "class Store:\ndef find(key: str) -> str:\n    return key").unwrap();
