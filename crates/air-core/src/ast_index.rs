@@ -26,7 +26,7 @@ impl fmt::Display for AstIndexError {
             Self::Io(e) => write!(f, "AST index I/O error: {e}"),
             Self::Archive(e) => write!(f, "AST index archive error: {e}"),
             Self::Json(e) => write!(f, "AST index JSON error: {e}"),
-            Self::InvalidLanguage => f.write_str("language must be rust or python"),
+            Self::InvalidLanguage => f.write_str("unsupported language for AST indexing"),
         }
     }
 }
@@ -44,6 +44,13 @@ fn identifier_after<'a>(line: &'a str, keyword: &str) -> Option<&'a str> {
 /// Extracts declaration signatures without parsing or retaining function bodies.
 /// This intentionally small scanner is deterministic and useful for prompt context.
 pub fn extract_signatures(language: &str, file: &str, source: &str) -> Result<Vec<AstSymbol>, AstIndexError> {
+    if matches!(language, "java" | "csharp" | "kotlin" | "swift") {
+        return crate::enterprise_languages::extract_for_index(language, file, source);
+    }
+    if let Some(grammar) = crate::polyglot::CodeLanguage::from_id(language) {
+        let parsed = crate::polyglot::parse(grammar, source).map_err(|_| AstIndexError::InvalidLanguage)?;
+        return Ok(parsed.symbols().into_iter().map(|s| AstSymbol { language: s.language, file: file.to_owned(), kind: s.kind, name: s.name, signature: if language == "python" { s.signature.trim_end_matches(':').trim_end().to_owned() } else { s.signature } }).collect());
+    }
     if language != "python" {
         let grammar = match language {
             "rust" => crate::systems_language::SystemsLanguage::Rust,
@@ -122,6 +129,7 @@ impl AstSymbolIndex {
         builder.add_language("cpp")?;
         builder.add_language("go")?;
         builder.add_language("bash")?;
+        for language in ["java", "csharp", "kotlin", "swift", "javascript", "typescript", "sql", "html", "css", "php"] { builder.add_language(language)?; }
         builder.add_section("symbols", "ast-symbol-index", &data)?;
         let archive = builder.finish()?;
         let path = path.as_ref();
