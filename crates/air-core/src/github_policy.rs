@@ -143,7 +143,8 @@ fn canonical_repository(value: &str) -> bool {
     pieces.next().is_none() && valid_slug(owner) && valid_slug(repo)
 }
 fn valid_slug(value: &str) -> bool {
-    !value.is_empty() && value.len() <= 100 && value.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'.' || b == b'_')
+    !value.is_empty() && value.len() <= 100 && !value.contains("..")
+        && value.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'.' || b == b'_')
 }
 fn valid_branch(value: &str) -> bool {
     !value.is_empty() && value.len() <= 255 && !value.starts_with('-') && !value.ends_with('/')
