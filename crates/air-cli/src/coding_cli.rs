@@ -203,6 +203,26 @@ fn openset_budget(task: &str) -> Result<(u32,u64)> {
 pub fn run(args: &[String]) -> Result<()> {
     match args.first().map(String::as_str) {
         None | Some("--help" | "-h") => { println!("{HELP}"); Ok(()) }
+        Some("ir-run") if (3..=4).contains(&args.len()) => {
+            fn read_json(path: &str) -> Result<Vec<u8>> {
+                let mut raw=Vec::new(); File::open(path)?.take(1_048_577).read_to_end(&mut raw)?;
+                if raw.len()>1_048_576{return Err("IR file limit".into())} Ok(raw)
+            }
+            let program:air_core::program_ir::Program=serde_json::from_slice(&read_json(&args[1])?)?;
+            let inputs:std::collections::BTreeMap<String,air_core::program_ir::Value>=serde_json::from_slice(&read_json(&args[2])?)?;
+            let caps=if args.len()==4 {serde_json::from_slice(&read_json(&args[3])?)?} else {air_core::program_ir::CapabilityRegistry::default()};
+            let report=air_core::program_ir::execute(&program,inputs,&caps)?;
+            println!("{}",serde_json::json!({"variables":report.variables,"events":report.events,"result":report.result,"steps":report.steps}));
+            Ok(())
+        }
+        Some("ir-decompose") if args.len() == 3 => {
+            let mut raw=Vec::new();File::open(&args[2])?.take(65537).read_to_end(&mut raw)?;
+            if raw.len()>65536{return Err("operation list too large".into())}
+            let available:Vec<String>=serde_json::from_slice(&raw)?;
+            let plan=air_core::program_ir::partial_escalation(&args[1],&available);
+            println!("{}",serde_json::to_string(&plan.map(|p|serde_json::json!({"reuse":p.reuse,"unresolved":p.unresolved,"qwen_prompt":p.prompt})))?);
+            Ok(())
+        }
         Some("learn-procedure") if args.len() == 4 => {
             let mut raw=Vec::new();
             File::open(&args[2])?.take(65537).read_to_end(&mut raw)?;
