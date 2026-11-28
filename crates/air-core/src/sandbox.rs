@@ -507,7 +507,7 @@ fn build_seccomp_filter(allow_vfork: bool, allow_fork: bool) -> Vec<libc::sock_f
         for syscall_nr in denied {
             if allow_fork
                 && allow_vfork
-                && (*syscall_nr == libc::SYS_sendmsg || *syscall_nr == libc::SYS_recvmsg)
+                && (*syscall_nr == libc::SYS_sendto || *syscall_nr == libc::SYS_recvfrom || *syscall_nr == libc::SYS_sendmsg || *syscall_nr == libc::SYS_recvmsg)
             {
                 continue;
             }
@@ -928,7 +928,7 @@ mod tests {
         let output = run_sandboxed("/usr/bin/python3", &args, &config).unwrap();
         assert!(output.status.success(), "bad clone flags were not denied: {}", String::from_utf8_lossy(&output.stderr));
         assert!(
-            String::from_utf8_lossy(&output.stdout).trim().ends_with(&libc::E2BIG.to_string()),
+            String::from_utf8_lossy(&output.stdout).trim().ends_with(&libc::EPERM.to_string()),
             "compiler clone errno mismatch: stdout={} stderr={}",
             String::from_utf8_lossy(&output.stdout),
             String::from_utf8_lossy(&output.stderr),
@@ -1013,7 +1013,7 @@ fn main() {
 
     #[cfg(target_os = "linux")]
     #[test]
-    fn compiler_profile_allows_only_af_unix_stream_socketpair() {
+    fn compiler_profile_allows_only_af_unix_seqpacket() {
         if !Path::new("/usr/bin/python3").exists() {
             return;
         }
@@ -1026,6 +1026,9 @@ left, right = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
 left.sendmsg([b'x'])
 data, ancillary, flags, address = right.recvmsg(1)
 assert data == b'x', data
+left.sendto(b'y')
+data, address = right.recvfrom(1)
+assert data == b'y', data
 left.close(); right.close()
 try:
     socket.socketpair(socket.AF_INET, socket.SOCK_STREAM)
@@ -1073,7 +1076,9 @@ print('SANDBOX_SOCKETPAIR_SCOPE=pass')"#;
         let root = root();
         let config = shell_config(&root);
         let script = format!(
-            "import ctypes, errno; libc=ctypes.CDLL(None, use_errno=True); calls=[{}, {}];\nfor nr in calls:\n ctypes.set_errno(0); result=libc.syscall(nr, -1, 0, 0); error=ctypes.get_errno(); assert result == -1 and error == errno.EPERM, (nr, result, error)\nprint('STRICT_SEND_RECV_DENY=pass')",
+            "import ctypes, errno; libc=ctypes.CDLL(None, use_errno=True); calls=[{}, {}, {}, {}];\nfor nr in calls:\n ctypes.set_errno(0); result=libc.syscall(nr, -1, 0, 0, 0, 0, 0); error=ctypes.get_errno(); assert result == -1 and error == errno.EPERM, (nr, result, error)\nprint('STRICT_SEND_RECV_DENY=pass')",
+            libc::SYS_sendto,
+            libc::SYS_recvfrom,
             libc::SYS_sendmsg,
             libc::SYS_recvmsg,
         );
