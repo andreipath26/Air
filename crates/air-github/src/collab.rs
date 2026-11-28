@@ -15,6 +15,7 @@ const API_PAGE_SIZE: u8 = 100;
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct GistFile {
     pub filename: Option<String>,
+    #[serde(rename = "type")]
     pub type_: Option<String>,
     pub language: Option<String>,
     pub raw_url: Option<String>,
@@ -121,6 +122,7 @@ pub struct GistComment {
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DiscussionCategory {
     pub id: String,
     pub name: String,
@@ -156,32 +158,39 @@ struct GraphQlResponse<T> {
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct CategoriesData {
     repository: Option<CategoriesConnection>,
 }
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct CategoriesConnection {
     discussion_categories: NodeConnection<DiscussionCategory>,
 }
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct DiscussionsData {
     repository: Option<DiscussionsRepository>,
 }
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct DiscussionsRepository {
     discussions: NodeConnection<Discussion>,
 }
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct NodeConnection<T> {
     nodes: Vec<T>,
     page_info: PageInfo,
 }
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct PageInfo {
     has_next_page: bool,
     end_cursor: Option<String>,
 }
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct DiscussionMutationData {
     create_discussion: Option<DiscussionPayload>,
     add_discussion_comment: Option<DiscussionCommentPayload>,
@@ -189,10 +198,12 @@ struct DiscussionMutationData {
     unmark_discussion_comment_as_answer: Option<DiscussionPayload>,
 }
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct DiscussionPayload {
     discussion: Discussion,
 }
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct DiscussionCommentPayload {
     comment: DiscussionComment,
 }
@@ -288,7 +299,7 @@ impl GitHubClient {
         Ok((connection.nodes, cursor))
     }
 
-    pub fn create_discussion(&self, input: &NewDiscussion) -> Result<Discussion> {
+    pub fn create_discussion(&self, input: &NewDiscussion) -> Result<Option<Discussion>> {
         let mutation = r#"mutation AirCreateDiscussion($input: CreateDiscussionInput!) {
           createDiscussion(input: $input) { discussion {
             id number title body url createdAt updatedAt
@@ -304,18 +315,14 @@ impl GitHubClient {
                 "body": input.body
             }}),
         )?;
-        response
-            .data
-            .create_discussion
-            .map(|payload| payload.discussion)
-            .ok_or_else(|| crate::error::ApiError::from("GitHub returned no discussion payload"))
+        Ok(response.data.create_discussion.map(|payload| payload.discussion))
     }
 
     pub fn reply_to_discussion(
         &self,
         discussion_id: &str,
         body: &str,
-    ) -> Result<DiscussionComment> {
+    ) -> Result<Option<DiscussionComment>> {
         let mutation = r#"mutation AirReplyToDiscussion($input: AddDiscussionCommentInput!) {
           addDiscussionComment(input: $input) { comment { id body url createdAt updatedAt } }
         }"#;
@@ -323,14 +330,10 @@ impl GitHubClient {
             mutation,
             json!({ "input": { "discussionId": discussion_id, "body": body } }),
         )?;
-        response
-            .data
-            .add_discussion_comment
-            .map(|payload| payload.comment)
-            .ok_or_else(|| crate::error::ApiError::from("GitHub returned no discussion comment payload"))
+        Ok(response.data.add_discussion_comment.map(|payload| payload.comment))
     }
 
-    pub fn mark_discussion_answer(&self, comment_id: &str) -> Result<Discussion> {
+    pub fn mark_discussion_answer(&self, comment_id: &str) -> Result<Option<Discussion>> {
         let mutation = r#"mutation AirMarkDiscussionAnswer($input: MarkDiscussionCommentAsAnswerInput!) {
           markDiscussionCommentAsAnswer(input: $input) {
             discussion { id number title body url createdAt updatedAt answer { id body url createdAt updatedAt } }
@@ -340,14 +343,10 @@ impl GitHubClient {
             mutation,
             json!({ "input": { "id": comment_id } }),
         )?;
-        response
-            .data
-            .mark_discussion_comment_as_answer
-            .map(|payload| payload.discussion)
-            .ok_or_else(|| crate::error::ApiError::from("GitHub returned no marked-answer payload"))
+        Ok(response.data.mark_discussion_comment_as_answer.map(|payload| payload.discussion))
     }
 
-    pub fn unmark_discussion_answer(&self, comment_id: &str) -> Result<Discussion> {
+    pub fn unmark_discussion_answer(&self, comment_id: &str) -> Result<Option<Discussion>> {
         let mutation = r#"mutation AirUnmarkDiscussionAnswer($input: UnmarkDiscussionCommentAsAnswerInput!) {
           unmarkDiscussionCommentAsAnswer(input: $input) {
             discussion { id number title body url createdAt updatedAt answer { id body url createdAt updatedAt } }
@@ -357,11 +356,7 @@ impl GitHubClient {
             mutation,
             json!({ "input": { "id": comment_id } }),
         )?;
-        response
-            .data
-            .unmark_discussion_comment_as_answer
-            .map(|payload| payload.discussion)
-            .ok_or_else(|| crate::error::ApiError::from("GitHub returned no unmarked-answer payload"))
+        Ok(response.data.unmark_discussion_comment_as_answer.map(|payload| payload.discussion))
     }
 
     pub fn create_gist(&self, gist: &NewGist) -> Result<Gist> {
@@ -446,14 +441,6 @@ impl GitHubClient {
         )
     }
 
-    pub fn search_gists(&self, _query: &str) -> Result<Vec<Gist>> {
-        // GitHub does not expose a supported REST or GraphQL gist search API.
-        // Callers can search code where authorized, but that is not equivalent
-        // to a complete gist search and must not be presented as one.
-        Err(crate::error::ApiError::from(
-            "GitHub does not provide a supported gist search endpoint",
-        ))
-    }
 
     pub fn notifications(&self, all: bool, participating: bool) -> Result<Vec<Notification>> {
         let path = format!(
@@ -520,6 +507,14 @@ impl GitHubClient {
             &format!("/users/{}", segment(username)),
             None,
         )
+    }
+
+    pub fn current_user_ssh_keys(&self) -> Result<Vec<Value>> {
+        self.rest(Method::GET, "/user/keys", None)
+    }
+
+    pub fn current_user_gpg_keys(&self) -> Result<Vec<Value>> {
+        self.rest(Method::GET, "/user/gpg_keys", None)
     }
 
     pub fn user_organizations(&self, page: u32, per_page: u8) -> Result<Vec<Organization>> {
