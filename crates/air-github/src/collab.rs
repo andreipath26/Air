@@ -153,11 +153,6 @@ pub struct DiscussionComment {
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
-struct GraphQlResponse<T> {
-    data: T,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct CategoriesData {
     repository: Option<CategoriesConnection>,
@@ -248,10 +243,9 @@ impl GitHubClient {
             }
           }
         }"#;
-        let response: GraphQlResponse<CategoriesData> =
+        let response: CategoriesData =
             self.graphql(query, json!({ "owner": owner, "repo": repo }))?;
         Ok(response
-            .data
             .repository
             .map(|r| r.discussion_categories.nodes)
             .unwrap_or_default())
@@ -277,7 +271,7 @@ impl GitHubClient {
             }
           }
         }"#;
-        let response: GraphQlResponse<DiscussionsData> = self.graphql(
+        let response: DiscussionsData = self.graphql(
             query,
             json!({
                 "owner": owner,
@@ -287,7 +281,7 @@ impl GitHubClient {
                 "categoryId": category_id
             }),
         )?;
-        let Some(repository) = response.data.repository else {
+        let Some(repository) = response.repository else {
             return Ok((Vec::new(), None));
         };
         let connection = repository.discussions;
@@ -306,7 +300,7 @@ impl GitHubClient {
             answer { id body url createdAt updatedAt }
           } }
         }"#;
-        let response: GraphQlResponse<DiscussionMutationData> = self.graphql(
+        let response: DiscussionMutationData = self.graphql(
             mutation,
             json!({ "input": {
                 "repositoryId": input.repository_id,
@@ -315,7 +309,7 @@ impl GitHubClient {
                 "body": input.body
             }}),
         )?;
-        Ok(response.data.create_discussion.map(|payload| payload.discussion))
+        Ok(response.create_discussion.map(|payload| payload.discussion))
     }
 
     pub fn reply_to_discussion(
@@ -330,7 +324,7 @@ impl GitHubClient {
             mutation,
             json!({ "input": { "discussionId": discussion_id, "body": body } }),
         )?;
-        Ok(response.data.add_discussion_comment.map(|payload| payload.comment))
+        Ok(response.add_discussion_comment.map(|payload| payload.comment))
     }
 
     pub fn mark_discussion_answer(&self, comment_id: &str) -> Result<Option<Discussion>> {
@@ -343,7 +337,7 @@ impl GitHubClient {
             mutation,
             json!({ "input": { "id": comment_id } }),
         )?;
-        Ok(response.data.mark_discussion_comment_as_answer.map(|payload| payload.discussion))
+        Ok(response.mark_discussion_comment_as_answer.map(|payload| payload.discussion))
     }
 
     pub fn unmark_discussion_answer(&self, comment_id: &str) -> Result<Option<Discussion>> {
@@ -356,7 +350,7 @@ impl GitHubClient {
             mutation,
             json!({ "input": { "id": comment_id } }),
         )?;
-        Ok(response.data.unmark_discussion_comment_as_answer.map(|payload| payload.discussion))
+        Ok(response.unmark_discussion_comment_as_answer.map(|payload| payload.discussion))
     }
 
     pub fn create_gist(&self, gist: &NewGist) -> Result<Gist> {
