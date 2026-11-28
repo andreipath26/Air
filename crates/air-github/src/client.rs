@@ -91,16 +91,16 @@ impl GitHubClient {
         if is_mutation(&method) {
             if self.mutation_policy == MutationPolicy::ReadOnly { return Err(ApiError::ReadOnly); }
             let inferred;
-            let (operation, repository, branch) = if let Some(context) = explicit {
-                context
+            let (operation, repository, branch): (GithubMutation, String, Option<String>) = if let Some((operation, repository, branch)) = explicit {
+                (operation, repository.to_owned(), branch.map(str::to_owned))
             } else {
                 let repository = repository_from_path(path).ok_or_else(|| ApiError::Policy(
                     "mutating REST request must identify an allowlisted repository".into()
                 ))?;
                 inferred = classify_rest_mutation(path);
-                (inferred, repository.as_str(), branch_from_body(body.as_ref()))
+                (inferred, repository, branch_from_body(body.as_ref()).map(str::to_owned))
             };
-            self.authorize(operation, repository, branch)?;
+            self.authorize(operation, &repository, branch.as_deref())?;
         }
 
         let url = format!("{}{path}", self.api_root);
