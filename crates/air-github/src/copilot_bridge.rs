@@ -267,12 +267,19 @@ impl CopilotBridge {
     }
 
     /// Get a job's current state from the configured bridge.
-    pub fn get_copilot_job_status(&self, job_id: &str) -> Result<CopilotJobStatus> {
-        self.ensure_enabled_endpoint()?;
+    pub fn get_copilot_job_status(&self, repository: &str, job_id: &str) -> Result<CopilotJobStatus> {
+        self.ensure_enabled(repository)?;
         if job_id.trim().is_empty() || job_id.len() > 256 {
             return Err(ApiError::InvalidInput("job id must contain 1–256 bytes".into()));
         }
-        let url = self.bridge_url(&format!("v1/copilot/jobs/{}", path_segment(job_id)))?;
+        let (owner, repo) = repository.split_once('/').expect("repository validated by ensure_enabled");
+        let route = format!(
+            "v1/copilot/repos/{}/{}/jobs/{}",
+            path_segment(owner),
+            path_segment(repo),
+            path_segment(job_id)
+        );
+        let url = self.bridge_url(&route)?;
         let value = self
             .transport
             .get_json(&url, self.config.bridge_token.as_deref())?;
@@ -537,10 +544,10 @@ mod tests {
     fn status_uses_encoded_job_id_and_allowlist_is_enforced() {
         let mock = Arc::new(MockTransport::default());
         let bridge = CopilotBridge::with_transport(enabled_config(), mock.clone()).unwrap();
-        assert!(bridge.get_copilot_job_status("job/1").is_ok());
+        assert!(bridge.get_copilot_job_status("owner/repo", "job/1").is_ok());
         assert_eq!(
             mock.calls.lock().unwrap()[0].0,
-            "https://bridge.example/api/v1/copilot/jobs/job%2F1"
+            "https://bridge.example/api/v1/copilot/repos/owner/repo/jobs/job%2F1"
         );
         let denied = bridge.assign_copilot_to_issue(
             "elsewhere/repo",
