@@ -572,15 +572,21 @@ impl RootlessAdversarialRunner {
                 true,
             )?;
             if compile.timed_out || compile.stdout_truncated || compile.stderr_truncated {
+                #[cfg(test)] eprintln!("CRITIC_COMPILE_BOUNDED timeout={} stdout_truncated={} stderr_truncated={}", compile.timed_out, compile.stdout_truncated, compile.stderr_truncated);
                 return Ok(false);
             }
             if expect_borrow_rejection {
                 if compile.status.success() { return Ok(false); }
                 let stderr = String::from_utf8_lossy(&compile.stderr);
                 let diagnostics = parse_json_diagnostics(&stderr);
-                return Ok(diagnostics.iter().any(|diagnostic| diagnostic.code.as_deref() == Some("E0502")));
+                let matched = diagnostics.iter().any(|diagnostic| diagnostic.code.as_deref() == Some("E0502"));
+                #[cfg(test)] if !matched { eprintln!("CRITIC_BORROW_EXPECTED_E0502 status={:?} stderr={}", compile.status, String::from_utf8_lossy(&compile.stderr)); }
+                return Ok(matched);
             }
-            if !compile.status.success() || !run_binary { return Ok(false); }
+            if !compile.status.success() || !run_binary {
+                #[cfg(test)] eprintln!("CRITIC_COMPILE_FAILED status={:?} stderr={}", compile.status, String::from_utf8_lossy(&compile.stderr));
+                return Ok(false);
+            }
             let run = self.run_sandboxed_command(
                 &workspace,
                 &executable,
@@ -589,7 +595,9 @@ impl RootlessAdversarialRunner {
                 &sysroot,
                 false,
             )?;
-            Ok(run.status.success() && !run.timed_out && !run.stdout_truncated && !run.stderr_truncated)
+            let passed = run.status.success() && !run.timed_out && !run.stdout_truncated && !run.stderr_truncated;
+            #[cfg(test)] if !passed { eprintln!("CRITIC_EXEC_FAILED status={:?} timed_out={} stdout_truncated={} stderr_truncated={} stdout={} stderr={}", run.status, run.timed_out, run.stdout_truncated, run.stderr_truncated, String::from_utf8_lossy(&run.stdout), String::from_utf8_lossy(&run.stderr)); }
+            Ok(passed)
         })();
         let _ = std::fs::remove_dir_all(&workspace);
         result
@@ -618,6 +626,7 @@ impl SandboxedAdversarialRunner for RootlessAdversarialRunner {
         let primary_source = format!("{candidate}\n{primary_tests}");
         let primary_passed = self.compile_test_harness(&primary_source, true, false)?;
         if !primary_passed {
+            #[cfg(test)] eprintln!("CRITIC_PRIMARY_FAILED");
             return Ok(CriticExecution {
                 sandboxed: true,
                 primary_passed: false,
@@ -642,6 +651,8 @@ impl SandboxedAdversarialRunner for RootlessAdversarialRunner {
             let expect_borrow_rejection = probe.expected == ExpectedOutcome::CompileRejected;
             if self.compile_test_harness(&probe_source, true, expect_borrow_rejection)? {
                 adversarial_passed += 1;
+            } else {
+                #[cfg(test)] eprintln!("CRITIC_PROBE_FAILED index={} name={} expected={:?}", index, probe.name, probe.expected);
             }
         }
         Ok(CriticExecution {
