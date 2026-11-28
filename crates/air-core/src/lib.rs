@@ -81,3 +81,5 @@ pub mod systems_language;
 pub mod systems_diagnostics;
 
 pub mod systems_dependency;
+
+pub mod hot_swap;
