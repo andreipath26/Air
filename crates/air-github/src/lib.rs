@@ -20,3 +20,4 @@ pub use error::{ApiError, Result};
 pub use policy::{MutationPolicy, Scope, ScopeSnapshot};
 pub mod actions_security;
 pub mod collab;
+pub mod copilot_bridge;

@@ -45,11 +45,13 @@ cannot be inferred.
 
 - GitHub does not provide a supported complete Gist search endpoint in REST or
   GraphQL. Code search is not a substitute for enumerating/searching all gists.
-- There is no stable public GitHub REST/GraphQL endpoint for assigning Copilot
-  coding agent jobs and polling Copilot job status. This module therefore does not
-  invent `assign_copilot_to_issue`, `create_pull_request_with_copilot`, or
-  `get_copilot_job_status`. Add these only if GitHub publishes an authenticated
-  supported API contract.
+- These methods are not implemented as GitHub REST/GraphQL calls. The separate
+  `copilot_bridge` module provides explicitly experimental
+  `assign_copilot_to_issue`, `create_pull_request_with_copilot`, and
+  `get_copilot_job_status` helpers only through a caller-configured remote bridge,
+  disabled by default, HTTPS-only, and restricted to an explicit repository
+  allowlist. That bridge protocol is not a GitHub API; see
+  `docs/copilot-bridge.md` for its contract and limits.
 - SSH/GPG endpoints return public-key records. They do not expose private key
   material.
 
