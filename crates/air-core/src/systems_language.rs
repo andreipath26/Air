@@ -52,10 +52,10 @@ impl From<serde_json::Error> for LanguageIndexError { fn from(e:serde_json::Erro
 
 fn declaration_kind(language: SystemsLanguage, kind: &str) -> Option<&'static str> {
     match language {
-        SystemsLanguage::C | SystemsLanguage::Cpp => match kind { "function_definition"=>"function", "class_specifier"=>"class", "struct_specifier"=>"struct", "enum_specifier"=>"enum", _=>None },
-        SystemsLanguage::Rust => match kind { "function_item"=>"function", "struct_item"=>"struct", "enum_item"=>"enum", "trait_item"=>"trait", "impl_item"=>"impl", _=>None },
-        SystemsLanguage::Go => match kind { "function_declaration"=>"function", "method_declaration"=>"method", "type_declaration"=>"type", _=>None },
-        SystemsLanguage::Bash => match kind { "function_definition"=>"function", _=>None },
+        SystemsLanguage::C | SystemsLanguage::Cpp => match kind { "function_definition"=>Some("function"), "class_specifier"=>Some("class"), "struct_specifier"=>Some("struct"), "enum_specifier"=>Some("enum"), _=>None },
+        SystemsLanguage::Rust => match kind { "function_item"=>Some("function"), "struct_item"=>Some("struct"), "enum_item"=>Some("enum"), "trait_item"=>Some("trait"), "impl_item"=>Some("impl"), _=>None },
+        SystemsLanguage::Go => match kind { "function_declaration"=>Some("function"), "method_declaration"=>Some("method"), "type_declaration"=>Some("type"), _=>None },
+        SystemsLanguage::Bash => match kind { "function_definition"=>Some("function"), _=>None },
     }
 }
 
