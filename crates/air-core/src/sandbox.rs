@@ -895,6 +895,7 @@ mod tests {
     fn readonly_file_rule_is_rejected_before_child_launch() {
         let root = root();
         let mut config = shell_config(&root);
+        std::fs::create_dir_all(&root).unwrap();
         let file = root.join("not-a-directory");
         std::fs::write(&file, b"file").unwrap();
         config.allow_readonly_path(file);
