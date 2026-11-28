@@ -13,6 +13,19 @@ use crate::client::GitHubClient;
 use crate::error::Result;
 use reqwest::Method;
 use serde_json::{json, Value};
+use std::io::{Cursor, Read};
+use flate2::read::DeflateDecoder;
+use air_core::ci_diagnostics::{parse_github_actions_log, CiDiagnostic, MAX_LOG_BYTES};
+
+pub const MAX_ACTION_LOG_ARCHIVE_BYTES: usize = 10 * 1024 * 1024;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorkflowJobDiagnostics {
+    /// Decoded job logs, capped at air-core's MAX_LOG_BYTES.
+    pub raw_log: String,
+    pub truncated: bool,
+    pub diagnostics: Vec<CiDiagnostic>,
+}
 
 /// Encodes one URL path segment, including branch names containing slashes.
 fn segment(value: &str) -> String {
@@ -329,5 +342,167 @@ mod tests {
     fn pagination_is_bounded() {
         assert_eq!(page_query(0, 0), "?per_page=1&page=1");
         assert_eq!(page_query(255, 0), "?per_page=100&page=1");
+    }
+}
+
+
+fn read_u16(bytes: &[u8], offset: usize) -> Option<u16> {
+    Some(u16::from_le_bytes(bytes.get(offset..offset.checked_add(2)?)?.try_into().ok()?))
+}
+fn read_u32(bytes: &[u8], offset: usize) -> Option<u32> {
+    Some(u32::from_le_bytes(bytes.get(offset..offset.checked_add(4)?)?.try_into().ok()?))
+}
+/// Fetch and decode a GitHub Actions job log archive, keeping at most one MiB
+/// of raw text and returning parsed diagnostics with repository paths/locations.
+/// Callers should use this for failed jobs; GitHub's archive endpoint does not
+/// itself guarantee that a job failed.
+pub fn fetch_workflow_job_diagnostics(
+    client: &GitHubClient, owner: &str, repo: &str, job_id: u64,
+) -> Result<WorkflowJobDiagnostics> {
+    let path = repository_path(owner, repo, &format!("/actions/jobs/{job_id}/logs"));
+    let archive_bytes = client.get_bytes_bounded(&path, MAX_ACTION_LOG_ARCHIVE_BYTES)?;
+    let mut raw_log = String::new();
+    let mut truncated = false;
+    let end_record = archive_bytes.windows(4).rposition(|window| window == [0x50, 0x4b, 0x05, 0x06])
+        .ok_or_else(|| crate::error::ApiError::InvalidInput("invalid Actions log archive: end record not found".into()))?;
+    if end_record + 22 > archive_bytes.len() {
+        return Err(crate::error::ApiError::InvalidInput("truncated Actions log archive".into()));
+    }
+    let entries = read_u16(&archive_bytes, end_record + 10)
+        .ok_or_else(|| crate::error::ApiError::InvalidInput("invalid Actions log entry count".into()))? as usize;
+    let mut cursor = read_u32(&archive_bytes, end_record + 16)
+        .ok_or_else(|| crate::error::ApiError::InvalidInput("invalid Actions log directory offset".into()))? as usize;
+    for _ in 0..entries {
+        if read_u32(&archive_bytes, cursor) != Some(0x0201_4b50) {
+            return Err(crate::error::ApiError::InvalidInput("invalid Actions log directory entry".into()));
+        }
+        let method = read_u16(&archive_bytes, cursor + 10).unwrap_or(u16::MAX);
+        let compressed_size = read_u32(&archive_bytes, cursor + 20).unwrap_or(u32::MAX) as usize;
+        let name_len = read_u16(&archive_bytes, cursor + 28).unwrap_or(u16::MAX) as usize;
+        let extra_len = read_u16(&archive_bytes, cursor + 30).unwrap_or(u16::MAX) as usize;
+        let comment_len = read_u16(&archive_bytes, cursor + 32).unwrap_or(u16::MAX) as usize;
+        let local_offset = read_u32(&archive_bytes, cursor + 42).unwrap_or(u32::MAX) as usize;
+        let Some(next) = cursor.checked_add(46 + name_len + extra_len + comment_len) else {
+            return Err(crate::error::ApiError::InvalidInput("overflowing Actions log directory".into()));
+        };
+        if next > archive_bytes.len() { return Err(crate::error::ApiError::InvalidInput("truncated Actions log directory".into())); }
+        cursor = next;
+        if read_u32(&archive_bytes, local_offset) != Some(0x0403_4b50) {
+            return Err(crate::error::ApiError::InvalidInput("invalid Actions log local header".into()));
+        }
+        let local_name = read_u16(&archive_bytes, local_offset + 26).unwrap_or(u16::MAX) as usize;
+        let local_extra = read_u16(&archive_bytes, local_offset + 28).unwrap_or(u16::MAX) as usize;
+        let Some(data_start) = local_offset.checked_add(30 + local_name + local_extra) else {
+            return Err(crate::error::ApiError::InvalidInput("overflowing Actions log header".into()));
+        };
+        let Some(data_end) = data_start.checked_add(compressed_size) else {
+            return Err(crate::error::ApiError::InvalidInput("overflowing Actions log data".into()));
+        };
+        if data_end > archive_bytes.len() { return Err(crate::error::ApiError::InvalidInput("truncated Actions log data".into())); }
+        let remaining = MAX_LOG_BYTES.saturating_sub(raw_log.len());
+        if remaining == 0 { truncated = true; break; }
+        let compressed = &archive_bytes[data_start..data_end];
+        let mut decoded = Vec::new();
+        match method {
+            0 => decoded.extend_from_slice(&compressed[..compressed.len().min(remaining + 1)]),
+            8 => {
+                let mut decoder = DeflateDecoder::new(compressed);
+                decoder.take((remaining + 1) as u64).read_to_end(&mut decoded)
+                    .map_err(|error| crate::error::ApiError::InvalidInput(format!("could not decompress Actions logs: {error}")))?;
+            }
+            _ => return Err(crate::error::ApiError::InvalidInput(format!("unsupported Actions log compression method {method}"))),
+        }
+        if decoded.len() > remaining {
+            decoded.truncate(remaining);
+            truncated = true;
+        }
+        raw_log.push_str(&String::from_utf8_lossy(&decoded));
+        if decoded.len() == remaining && data_end < archive_bytes.len() { truncated = true; }
+        if raw_log.len() < MAX_LOG_BYTES { raw_log.push('\n'); }
+        if truncated { break; }
+    }
+    let diagnostics = parse_github_actions_log(&raw_log);
+    Ok(WorkflowJobDiagnostics { raw_log, truncated, diagnostics })
+}
+
+#[cfg(test)]
+mod ingestion_tests {
+    use super::*;
+    use crate::client::GitHubClient;
+    use air_core::github_policy::GithubMutationPolicy;
+    use std::{io::{Read, Write}, net::TcpListener, thread};
+    use flate2::{write::DeflateEncoder, Compression};
+
+    fn zipped_log() -> Vec<u8> {
+        let filename = b"job.txt";
+        let payload = b"src/lib.rs:33: error[E0308]: mismatched types\n";
+        let mut encoder = DeflateEncoder::new(Vec::new(), Compression::default());
+        encoder.write_all(payload).unwrap();
+        let compressed = encoder.finish().unwrap();
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(&0x0403_4b50u32.to_le_bytes());
+        bytes.extend_from_slice(&20u16.to_le_bytes());
+        bytes.extend_from_slice(&0u16.to_le_bytes());
+        bytes.extend_from_slice(&8u16.to_le_bytes());
+        bytes.extend_from_slice(&[0; 8]);
+        bytes.extend_from_slice(&(compressed.len() as u32).to_le_bytes());
+        bytes.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+        bytes.extend_from_slice(&(filename.len() as u16).to_le_bytes());
+        bytes.extend_from_slice(&0u16.to_le_bytes());
+        bytes.extend_from_slice(filename);
+        bytes.extend_from_slice(&compressed);
+        let local_offset = 0u32;
+        bytes.extend_from_slice(&0x0201_4b50u32.to_le_bytes());
+        bytes.extend_from_slice(&20u16.to_le_bytes());
+        bytes.extend_from_slice(&20u16.to_le_bytes());
+        bytes.extend_from_slice(&0u16.to_le_bytes());
+        bytes.extend_from_slice(&8u16.to_le_bytes());
+        bytes.extend_from_slice(&[0; 8]);
+        bytes.extend_from_slice(&(compressed.len() as u32).to_le_bytes());
+        bytes.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+        bytes.extend_from_slice(&(filename.len() as u16).to_le_bytes());
+        bytes.extend_from_slice(&0u16.to_le_bytes());
+        bytes.extend_from_slice(&0u16.to_le_bytes());
+        bytes.extend_from_slice(&0u16.to_le_bytes());
+        bytes.extend_from_slice(&0u16.to_le_bytes());
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        bytes.extend_from_slice(&local_offset.to_le_bytes());
+        bytes.extend_from_slice(filename);
+        let directory_size = 46u32 + filename.len() as u32;
+        let directory_offset = bytes.len() as u32;
+        bytes.extend_from_slice(&0x0605_4b50u32.to_le_bytes());
+        bytes.extend_from_slice(&[0; 4]);
+        bytes.extend_from_slice(&1u16.to_le_bytes());
+        bytes.extend_from_slice(&1u16.to_le_bytes());
+        bytes.extend_from_slice(&directory_size.to_le_bytes());
+        bytes.extend_from_slice(&directory_offset.to_le_bytes());
+        bytes.extend_from_slice(&0u16.to_le_bytes());
+        bytes
+    }
+
+    #[test]
+    fn fetched_mock_job_logs_are_bounded_and_parsed_with_locations() {
+        let bytes = zipped_log();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let worker = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut request = [0u8; 4096];
+            let n = stream.read(&mut request).unwrap();
+            let request = String::from_utf8_lossy(&request[..n]).to_string();
+            write!(stream, "HTTP/1.1 200 OK\\r\\ncontent-type: application/zip\\r\\ncontent-length: {}\\r\\nconnection: close\\r\\n\\r\\n", bytes.len()).unwrap();
+            stream.write_all(&bytes).unwrap();
+            request
+        });
+        let client = GitHubClient::test_client(
+            format!("http://{address}"), GithubMutationPolicy::default(), Vec::new(),
+        );
+        let result = fetch_workflow_job_diagnostics(&client, "owner", "repo", 42).unwrap();
+        assert!(worker.join().unwrap().starts_with("GET /repos/owner/repo/actions/jobs/42/logs"));
+        assert_eq!(result.diagnostics[0].language, Some("rust"));
+        assert_eq!(result.diagnostics[0].path.as_deref(), Some("src/lib.rs"));
+        assert_eq!(result.diagnostics[0].line, Some(33));
+        assert!(!result.truncated);
+        assert!(result.raw_log.len() <= MAX_LOG_BYTES);
     }
 }

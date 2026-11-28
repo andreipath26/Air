@@ -29,3 +29,5 @@ mod integration_tests {
         assert!(scores[0].fired);
     }
 }
+pub mod github_route;
+pub use github_route::{route_github_domain, route_languages, GithubDomain, Language, RouteCandidate};
