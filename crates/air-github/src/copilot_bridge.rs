@@ -10,7 +10,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
     fmt,
-    io::Read,
     sync::{Arc, Mutex},
     time::Duration,
 };
@@ -130,11 +129,10 @@ impl HttpTransport {
 
     fn decode(response: Response) -> Result<Value> {
         let status = response.status();
-        let mut bytes = Vec::new();
-        response
-            .take((MAX_RESPONSE_BYTES + 1) as u64)
-            .read_to_end(&mut bytes)
-            .map_err(ApiError::Transport)?;
+        if response.content_length().is_some_and(|length| length > MAX_RESPONSE_BYTES as u64) {
+            return Err(ApiError::InvalidInput("Copilot bridge response exceeds 1 MiB".into()));
+        }
+        let bytes = response.bytes()?;
         if bytes.len() > MAX_RESPONSE_BYTES {
             return Err(ApiError::InvalidInput("Copilot bridge response exceeds 1 MiB".into()));
         }
