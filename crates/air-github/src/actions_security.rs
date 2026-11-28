@@ -490,7 +490,7 @@ mod ingestion_tests {
             let mut request = [0u8; 4096];
             let n = stream.read(&mut request).unwrap();
             let request = String::from_utf8_lossy(&request[..n]).to_string();
-            write!(stream, "HTTP/1.1 200 OK\\r\\ncontent-type: application/zip\\r\\ncontent-length: {}\\r\\nconnection: close\\r\\n\\r\\n", bytes.len()).unwrap();
+            write!(stream, "HTTP/1.1 200 OK\r\ncontent-type: application/zip\r\ncontent-length: {}\r\nconnection: close\r\n\r\n", bytes.len()).unwrap();
             stream.write_all(&bytes).unwrap();
             request
         });
