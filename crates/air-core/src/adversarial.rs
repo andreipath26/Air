@@ -775,6 +775,13 @@ mod tests {
             execution.adversarial_passed,
             probes.len(),
         );
+        // Preserve the end-to-end proof contract from PRs #35 and #49.
+        let proof = run_adversarial_critic(
+            &runner, "rust", "clamp a u32 value safely", signature, candidate, primary,
+        ).expect("sandboxed primary and boundary tests should produce a candidate-bound proof");
+        assert!(proof.is_sandboxed());
+        assert!(proof.cases_passed() >= 2);
+        assert!(proof.matches("rust", "clamp a u32 value safely", candidate));
         std::fs::remove_dir_all(root).unwrap();
     }
 
