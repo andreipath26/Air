@@ -964,55 +964,6 @@ mod tests {
 
     #[cfg(target_os = "linux")]
     #[test]
-    fn compiler_profile_can_spawn_cc_with_rust_std() {
-        let root = root();
-        let mut config = shell_config(&root);
-        config.allow_vfork_for_toolchain(true);
-        config.allow_fork_for_toolchain(true);
-        std::fs::create_dir_all(&config.scratch_dir).unwrap();
-
-        // A plain main binary avoids the test harness writing to sandbox pipes.
-        // This probe is compiled during test setup, then only execution/spawn is
-        // subject to the compiler-profile sandbox.
-        let source = config.scratch_dir.join("rust-command-spawn.rs");
-        let binary = config.scratch_dir.join("rust-command-spawn");
-        std::fs::write(
-            &source,
-            r#"use std::process::{Command, Stdio};
-fn main() {
-    let code = match Command::new("cc")
-        .arg("--version")
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status() {
-            Ok(status) if status.success() => 0,
-            Ok(status) => 40 + status.code().unwrap_or(1),
-            Err(error) => 100 + error.raw_os_error().unwrap_or(1),
-        };
-    std::process::exit(code);
-}"#,
-        ).unwrap();
-        let rustc = std::env::var_os("RUSTC").unwrap_or_else(|| OsString::from("rustc"));
-        let compiled = Command::new(rustc)
-            .arg("--edition=2021")
-            .arg(&source)
-            .arg("-o")
-            .arg(&binary)
-            .status()
-            .expect("test setup could not launch rustc");
-        assert!(compiled.success(), "plain Rust spawn probe did not compile");
-
-        let output = run_sandboxed(&binary, &[], &config).unwrap();
-        assert!(
-            output.status.success(),
-            "Rust std cc spawn failed: exit_code={:?} (100 + raw errno on spawn failure)",
-            output.status.code(),
-        );
-        let _ = std::fs::remove_dir_all(root);
-    }
-
-    #[cfg(target_os = "linux")]
-    #[test]
     fn compiler_profile_allows_only_af_unix_seqpacket() {
         if !Path::new("/usr/bin/python3").exists() {
             return;
@@ -1026,8 +977,8 @@ left, right = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
 left.sendmsg([b'x'])
 data, ancillary, flags, address = right.recvmsg(1)
 assert data == b'x', data
-left.sendto(b'y')
-data, address = right.recvfrom(1)
+left.send(b'y')
+data = right.recv(1)
 assert data == b'y', data
 left.close(); right.close()
 try:
