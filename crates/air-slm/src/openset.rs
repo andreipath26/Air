@@ -47,7 +47,7 @@ impl OpenSetBackend {
         let model = models.iter().find(|v|v.get("id").and_then(Value::as_str)==Some(self.model.as_str())).ok_or("requested model ID is not advertised by local server")?;
         match model.pointer("/meta/n_ctx") {
             None => Ok(self.limits.context_tokens),
-            Some(v) => v.as_u64().filter(|n| *n > 0).map(|n| n.min(u64::from(self.limits.context_tokens)) as u32).ok_or("invalid advertised context"),
+            Some(v) => v.as_u64().filter(|n| *n > 0).map(|n| n.min(u64::from(self.limits.context_tokens)) as u32).ok_or_else(|| "invalid advertised context".to_owned()),
         }
     }
 }
