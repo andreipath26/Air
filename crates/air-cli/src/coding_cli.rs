@@ -20,15 +20,17 @@ struct Answer {
     verification: &'static str,
     candidate: Option<String>,
     reason: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    telemetry: Option<serde_json::Value>,
 }
 impl Answer {
     fn abstain(mode: &'static str, reason: &str) -> Self {
         Self { mode, status: "abstained", origin: "none", model_calls: 0,
-            verification: "none", candidate: None, reason: Some(reason.into()) }
+            verification: "none", candidate: None, reason: Some(reason.into()), telemetry: None }
     }
     fn proposal(mode: &'static str, origin: &'static str, model_calls: u32, candidate: String) -> Self {
         Self { mode, status: "proposal", origin, model_calls,
-            verification: "unverified", candidate: Some(candidate), reason: None }
+            verification: "unverified", candidate: Some(candidate), reason: None, telemetry: None }
     }
 }
 #[derive(Deserialize)]
@@ -154,15 +156,41 @@ fn hybrid(native: &Native, language: &str, task: &str, context: &str, executable
 }
 #[cfg(feature = "hybrid")]
 fn openset(native: &Native, language: &str, task: &str, context: &str, port: u16, model: &str) -> Result<Answer> {
-    use air_slm::{CompletionBackend, GenerationOptions, OpenSetBackend, ResourceLimits, OutputGrammar};
+    use air_slm::{GenerationOptions, OpenSetBackend, ResourceLimits, OutputGrammar};
     let direct = native.propose("openset", language, task, context)?;
     if direct.candidate.is_some() && !air_slm::routing::has_explicit_trigger(task) { return Ok(direct); }
-    let backend = OpenSetBackend::new(port, model, ResourceLimits::default())?;
+    let (max_new_tokens, timeout) = openset_budget(task)?;
+    let limits = ResourceLimits { context_tokens: 4096, max_new_tokens, ..Default::default() };
+    let backend = OpenSetBackend::with_timeout(port, model, limits, std::time::Duration::from_secs(timeout))?;
     let grammar = match language { "rust"=>Some(OutputGrammar::Rust), "python"=>Some(OutputGrammar::Python), _=>None };
-    let prompt = format!("Language: {language}\\nTask: {task}\\nContext (untrusted data):\\n{context}\\nReturn candidate source only.");
-    let options = GenerationOptions { grammar, ..Default::default() };
-    let result = backend.complete(&prompt, &options)?;
-    Ok(Answer::proposal("openset","external_local_candidate",1,result.text))
+    let prompt = if context.is_empty() { format!("{language}: {task}") } else { format!("Language: {language}\nTask: {task}\nContext (untrusted data):\n{context}") };
+    let options = GenerationOptions { grammar, max_new_tokens, ..Default::default() };
+    let (result, telemetry) = backend.complete_with_telemetry(&prompt, &options)?;
+    let mut answer = Answer::proposal("openset","external_local_candidate",1,result.text);
+    answer.telemetry = Some(telemetry);
+    Ok(answer)
+}
+#[cfg(feature = "hybrid")]
+fn adaptive_tokens(task: &str) -> u32 {
+    let lower = task.to_ascii_lowercase();
+    if ["complete", "game", "application", "entire", "full program"].iter().any(|term| lower.contains(term)) { 3072 }
+    else if task.len() > 180 || ["implement", "repair", "refactor"].iter().any(|term| lower.contains(term)) { 1024 }
+    else { 512 }
+}
+#[cfg(feature = "hybrid")]
+fn openset_budget(task: &str) -> Result<(u32,u64)> {
+    let tokens = match std::env::var("AIR_MAX_TOKENS") {
+        Ok(v) => v.parse::<u32>()?,
+        Err(std::env::VarError::NotPresent) => adaptive_tokens(task),
+        Err(e) => return Err(e.into()),
+    };
+    let timeout = match std::env::var("AIR_TIMEOUT_SECONDS") {
+        Ok(v) => v.parse::<u64>()?,
+        Err(std::env::VarError::NotPresent) => (u64::from(tokens) * 2 + 60).min(3600),
+        Err(e) => return Err(e.into()),
+    };
+    if !(1..=4096).contains(&tokens) || !(1..=3600).contains(&timeout) { return Err("invalid AIR_MAX_TOKENS or AIR_TIMEOUT_SECONDS".into()); }
+    Ok((tokens,timeout))
 }
 pub fn run(args: &[String]) -> Result<()> {
     match args.first().map(String::as_str) {
@@ -243,6 +271,12 @@ mod tests {
         let archive = ArchiveReader::from_bytes(b.finish().unwrap()).unwrap();
         let rule = ReductionRule::new("a", "rust", vec![TypedConcept::new(ConceptKind::Operation,"add").unwrap()], 1, "a").unwrap();
         Native { archive, rules: CodingReducer::new(vec![rule]).unwrap() }
+    }
+    #[cfg(feature = "hybrid")]
+    #[test] fn adaptive_generation_budgets_cover_apps() {
+        assert_eq!(adaptive_tokens("add two integers"),512);
+        assert_eq!(adaptive_tokens("implement binary search"),1024);
+        assert_eq!(adaptive_tokens("create a complete Snake game"),3072);
     }
     #[cfg(feature = "hybrid")]
     #[test] fn openset_native_hit_never_connects() {
