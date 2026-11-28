@@ -20,11 +20,12 @@ The interpreter caps execution at 100,000 steps, nested expressions/control flow
 ```sh
 air-cli coding ir-run PROGRAM.json INPUTS.json [CAPABILITIES.json]
 air-cli coding ir-decompose "Create a grid game with collision detection" available-operations.json
+air-cli coding ir-resolve "Create a grid game with collision detection" available-operations.json 8080 Qwen2.5-Coder
 ```
 
 `ir-run` takes a `Program`, a JSON object of typed inputs, and an optional `CapabilityRegistry`. Each input value uses the tagged value format, such as `{"kind":"int","value":5}`. The command executes only this bounded IR and prints its resulting variables, events, output and step count.
 
-`ir-decompose` emits the locally reusable operation families, the missing family names and a prompt scoped to those missing operations. A caller can send that prompt to Qwen; this command itself makes no model call and does not claim that goal understanding or the returned operation has been verified. Acquired operations must pass independent examples through `CapabilityRegistry::acquire` before execution.
+`ir-decompose` emits the locally reusable operation families, the missing family names and a prompt scoped to those missing operations. The hybrid-only \`ir-resolve\` command sends only that missing-operation prompt to the supplied local Qwen endpoint and returns its text as an unverified proposal. It refuses model IDs that do not contain \`qwen\`; it makes no request when all detected operation families are already available. It does not automatically install model output. Capability definitions must still be supplied as IR and validated against independent examples before execution. The decomposition remains a conservative cue-based router, not a general language understanding system. Acquired operations must pass independent examples through `CapabilityRegistry::acquire` before execution.
 
 ## Example program shape
 
