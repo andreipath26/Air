@@ -43,6 +43,34 @@ impl OpenSetBackend {
         Ok(())
     }
 }
+// Normalize exactly one complete Markdown source wrapper for a known source
+// grammar. Never extract arbitrary snippets from prose or multiple blocks.
+fn normalize_source(content: &str, grammar: Option<crate::OutputGrammar>) -> Result<String, String> {
+    let content = content.trim();
+    if content.is_empty() { return Err("local model returned empty source".into()); }
+    if content.len() > MAX_OUTPUT { return Err("local model source exceeds byte cap".into()); }
+    let source = if content.starts_with("```") {
+        let (header, rest) = content.split_once('\n').ok_or("incomplete source fence")?;
+        let label = header.trim_end_matches('\r').strip_prefix("```").ok_or("invalid source fence")?;
+        let allowed = match grammar {
+            Some(crate::OutputGrammar::Rust) => matches!(label, "" | "rust" | "rs"),
+            Some(crate::OutputGrammar::Python) => matches!(label, "" | "python" | "py"),
+            _ => false,
+        };
+        if !allowed { return Err("source fence language does not match requested grammar".into()); }
+        let (body, closing) = rest.rsplit_once('\n').ok_or("missing closing source fence")?;
+        if closing.trim_end_matches('\r') != "```" || body.contains("```") {
+            return Err("multiple, nested or incomplete source fences".into());
+        }
+        body.trim()
+    } else {
+        if content.contains("```") { return Err("source contains prose or embedded fences".into()); }
+        content
+    };
+    if source.is_empty() { return Err("local model returned empty source".into()); }
+    match grammar { Some(g) => g.filter_output(source), None => Ok(source.to_owned()) }
+}
+
 impl CompletionBackend for OpenSetBackend {
     fn complete(&self, prompt: &str, options: &GenerationOptions) -> Result<Completion, String> {
         if options.thinking != ThinkingMode::Direct { return Err("OpenSet reasoning budget is not supported".into()); }
@@ -68,8 +96,7 @@ impl CompletionBackend for OpenSetBackend {
             return Err("tool calls are not supported".into());
         }
         let content = message.get("content").and_then(Value::as_str).ok_or("missing completion content")?.trim();
-        if content.is_empty() || content.len()>MAX_OUTPUT || content.contains("```") { return Err("invalid or oversized source proposal".into()); }
-        let text = match options.grammar { Some(g)=>g.filter_output(content)?, None=>content.to_owned() };
+        let text = normalize_source(content, options.grammar)?;
         Ok(Completion {text,elapsed:started.elapsed()})
     }
 }
@@ -111,6 +138,28 @@ mod tests {
         assert!(requests[0].starts_with("GET /v1/models "));
         assert!(requests[1].starts_with("POST /v1/chat/completions "));
         assert!(requests[1].contains("\"max_tokens\":256"));
+    }
+    #[test] fn accepts_single_matching_source_wrapper_from_server() {
+        let mut reply = response("stop");
+        reply["choices"][0]["message"]["content"] = json!("```rust\nfn answer()->u32{42}\n```");
+        let (port,worker)=fixture(vec![inventory(),reply]);
+        let backend=OpenSetBackend::new(port,"qwen-local",ResourceLimits::default()).unwrap();
+        let options=GenerationOptions{grammar:Some(crate::OutputGrammar::Rust),..Default::default()};
+        assert_eq!(backend.complete("return 42",&options).unwrap().text,"fn answer()->u32{42}");
+        worker.join().unwrap();
+    }
+    #[test] fn source_wrapper_rejects_wrong_language_prose_and_multiple_blocks() {
+        let rust = Some(crate::OutputGrammar::Rust);
+        for input in ["", "```rust\n\n```", "```python\nfn answer(){}\n```",
+            "Here is code:\n```rust\nfn answer(){}\n```", "```rust\nfn answer(){}",
+            "```rust\nfn a(){}\n```\n```rust\nfn b(){}\n```",
+            "```rust\nfn answer(){}\n```\nExplanation", "```rust\nnot source\n```"] {
+            assert!(normalize_source(input,rust).is_err(), "accepted {input:?}");
+        }
+        assert!(normalize_source(&"x".repeat(MAX_OUTPUT+1),rust).is_err());
+        assert!(normalize_source("```rust\nfn a(){}\n```",None).is_err());
+        assert_eq!(normalize_source("```rs\r\nfn a(){}\r\n```",rust).unwrap(),"fn a(){}");
+        assert_eq!(normalize_source("```python\ndef answer():\n    return 42\n```",Some(crate::OutputGrammar::Python)).unwrap(),"def answer():\n    return 42");
     }
     #[test] fn rejects_truncation_and_wrong_model() {
         let (port,worker)=fixture(vec![inventory(),response("length")]);

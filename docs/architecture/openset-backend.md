@@ -15,3 +15,6 @@ The empty control archive contains no learned capabilities and always abstains n
 ## Acceptance sequence
 
 Pin runtime revision, executable hash, model GGUF hash and quantization. Test loading and known outputs with standard llama.cpp and OpenSet separately; compare CPU and optional Vulkan, then AIR-native and hybrid on identical held-out tasks. Record cold/warm latency, tokens/s, whole-system RAM/energy, model calls and verified task outcomes on the Latitude 7490. CI loopback fixtures establish protocol behavior only. Repository-aware synthesis, automatic verification and generalized capability learning remain subsequent implementation work.
+
+## Source response normalization
+For Rust and Python only, a single complete matching Markdown code wrapper (or unlabelled wrapper) is stripped before local output filtering. Wrong language, surrounding prose, multiple fences, empty output, oversized output, and non-stop completions remain rejected. This is formatting normalization, not behavioral verification.
