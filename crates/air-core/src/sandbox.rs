@@ -147,6 +147,10 @@ fn canonical_readonly_paths(paths: &[PathBuf]) -> io::Result<Vec<PathBuf>> {
     let mut result = Vec::new();
     for path in paths {
         match std::fs::canonicalize(path) {
+            Ok(canonical) if !canonical.is_dir() => {
+                return Err(io::Error::new(io::ErrorKind::InvalidInput,
+                    format!("sandbox read-only rule requires a directory: {}", canonical.display())));
+            }
             Ok(canonical) if !result.contains(&canonical) => result.push(canonical),
             Ok(_) => {}
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
@@ -884,6 +888,18 @@ mod tests {
         assert!(output.status.success(), "pthread clone fallback failed: {}", String::from_utf8_lossy(&output.stdout));
         assert!(String::from_utf8_lossy(&output.stdout).contains("thread-ok"));
         assert_eq!(output.enforcement.seccomp, Enforcement::Enforced);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn readonly_file_rule_is_rejected_before_child_launch() {
+        let root = root();
+        let mut config = shell_config(&root);
+        let file = root.join("not-a-directory");
+        std::fs::write(&file, b"file").unwrap();
+        config.allow_readonly_path(file);
+        let error = run_sandboxed("/bin/sh", &[], &config).unwrap_err();
+        assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
         let _ = std::fs::remove_dir_all(root);
     }
 

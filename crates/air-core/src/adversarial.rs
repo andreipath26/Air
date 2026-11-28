@@ -514,7 +514,7 @@ impl RootlessAdversarialRunner {
         if let Some(parent) = rustc.parent() {
             config.allow_readonly_path(parent);
         }
-        config.allow_readonly_path(rustc);
+        // Landlock directory rules already cover rustc through its parent and sysroot.
         config.allow_readonly_path(sysroot);
         if let Some(path) = std::env::var_os("CARGO_HOME") {
             config.allow_readonly_path(std::path::PathBuf::from(path));
