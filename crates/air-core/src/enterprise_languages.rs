@@ -237,7 +237,21 @@ pub fn run_sandboxed_compiler_probe(language: EnterpriseLanguage) -> std::io::Re
         EnterpriseLanguage::Kotlin => (&["kotlinc"][..], "AirProbe.kt", "object AirProbe { fun answer(): Int = 42 }"),
         EnterpriseLanguage::Swift => (&["swift-frontend", "swiftc"][..], "AirProbe.swift", "struct AirProbe { static func answer() -> Int { 42 } }"),
     };
-    let Some(program) = candidates.iter().find_map(|name| executable_on_path(name)) else { return Ok(None); };
+    let Some(toolchain_program) = candidates.iter().find_map(|name| executable_on_path(name)) else { return Ok(None); };
+    // The distro kotlinc launcher is a shell script that forks Java, which the
+    // strict sandbox intentionally blocks. Invoke the compiler main class in
+    // the current process instead so only bounded pthread clones are needed.
+    let mut kotlin_lib = None;
+    let program = if language == EnterpriseLanguage::Kotlin {
+        let canonical = std::fs::canonicalize(&toolchain_program)?;
+        let lib = canonical.parent().and_then(Path::parent).map(|root| root.join("lib"));
+        let Some(lib) = lib.filter(|path| path.join("kotlin-compiler.jar").is_file()) else { return Ok(None); };
+        let Some(java) = executable_on_path("java") else { return Ok(None); };
+        kotlin_lib = Some(lib);
+        java
+    } else {
+        toolchain_program.clone()
+    };
 
     let shm = Path::new("/dev/shm");
     let metadata = std::fs::symlink_metadata(shm)?;
@@ -291,13 +305,33 @@ pub fn run_sandboxed_compiler_probe(language: EnterpriseLanguage) -> std::io::Re
                 vec!["-target:library".into(), format!("-out:{}", output_file.display()).into(), source_path.as_os_str().into()],
             EnterpriseLanguage::CSharp =>
                 vec!["/nologo".into(), "/target:library".into(), format!("/out:{}", output_file.display()).into(), source_path.as_os_str().into()],
-            EnterpriseLanguage::Kotlin => vec!["-d".into(), output_file.as_os_str().into(), source_path.as_os_str().into()],
+            EnterpriseLanguage::Kotlin => {
+                let lib = kotlin_lib.as_ref().expect("Kotlin runtime resolved before scratch setup");
+                vec![
+                    "-XX:+UseSerialGC".into(),
+                    "-XX:ActiveProcessorCount=1".into(),
+                    "-XX:CICompilerCount=2".into(),
+                    "-Xint".into(),
+                    "-Xms16m".into(),
+                    "-Xmx256m".into(),
+                    "-XX:CompressedClassSpaceSize=64m".into(),
+                    "-XX:MaxMetaspaceSize=128m".into(),
+                    "-XX:ReservedCodeCacheSize=32m".into(),
+                    "-cp".into(),
+                    format!("{}/*", lib.display()).into(),
+                    "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler".into(),
+                    "-d".into(),
+                    output_file.as_os_str().into(),
+                    source_path.as_os_str().into(),
+                ]
+            },
             EnterpriseLanguage::Swift => vec!["-typecheck".into(), source_path.as_os_str().into()],
         };
         // Pin compiler path and its directory as read-only runtime inputs.
         let mut config = crate::sandbox::SandboxConfig::new(&scratch);
         config.require_landlock(true);
         if let Some(parent) = program.parent() { config.allow_readonly_path(PathBuf::from(parent)); }
+        if let Some(lib) = &kotlin_lib { config.allow_readonly_path(lib.clone()); }
         config.cpu_seconds = 20;
         config.address_space_bytes = 2 * 1024 * 1024 * 1024;
         config.file_size_bytes = 64 * 1024 * 1024;
