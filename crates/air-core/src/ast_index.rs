@@ -117,7 +117,11 @@ impl AstSymbolIndex {
         let data = serde_json::to_vec(self)?;
         let mut builder = ArchiveBuilder::new("air-ast-index");
         builder.add_language("rust")?;
-        builder.add_language("python")?;\n        builder.add_language("c")?;\n        builder.add_language("cpp")?;\n        builder.add_language("go")?;\n        builder.add_language("bash")?;
+        builder.add_language("python")?;
+        builder.add_language("c")?;
+        builder.add_language("cpp")?;
+        builder.add_language("go")?;
+        builder.add_language("bash")?;
         builder.add_section("symbols", "ast-symbol-index", &data)?;
         let archive = builder.finish()?;
         let path = path.as_ref();
