@@ -60,7 +60,6 @@ pub mod deduction;
 #[cfg(feature = "track-b")]
 pub mod engine;
 pub mod policy;
-#[cfg(feature = "track-b")]
 pub mod synthesis;
 
 #[cfg(feature = "track-b")]
@@ -159,3 +158,7 @@ pub mod github_policy;
 pub mod hot_swap;
 
 pub mod adversarial;
+
+pub mod collection_coding;
+pub mod executable_coding;
+pub mod program_ir;
