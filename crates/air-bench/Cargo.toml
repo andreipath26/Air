@@ -5,3 +5,9 @@ edition.workspace = true
 
 [dependencies]
 air-core = { path = "../air-core" }
+air-neural = { path = "../air-neural" }
+air-slm = { path = "../air-slm" }
+air-weights = { path = "../air-weights" }
+libc = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
