@@ -9,11 +9,15 @@ const LAST_WORD_BITS: usize = HYPERVECTOR_BITS % 64;
 pub struct HyperVector(pub [u64; HYPERVECTOR_WORDS]);
 
 impl Default for HyperVector {
-    fn default() -> Self { Self::zero() }
+    fn default() -> Self {
+        Self::zero()
+    }
 }
 
 impl HyperVector {
-    pub const fn zero() -> Self { Self([0; HYPERVECTOR_WORDS]) }
+    pub const fn zero() -> Self {
+        Self([0; HYPERVECTOR_WORDS])
+    }
 
     /// Deterministic binary item memory entry for a token or canonical concept.
     /// This is a stable hashing baseline, not a learned semantic embedding.
@@ -43,14 +47,24 @@ impl HyperVector {
     }
 
     pub fn bit(&self, index: usize) -> bool {
-        assert!(index < HYPERVECTOR_BITS, "hypervector bit index out of range");
+        assert!(
+            index < HYPERVECTOR_BITS,
+            "hypervector bit index out of range"
+        );
         (self.0[index / 64] & (1u64 << (index % 64))) != 0
     }
 
     pub fn set_bit(&mut self, index: usize, value: bool) {
-        assert!(index < HYPERVECTOR_BITS, "hypervector bit index out of range");
+        assert!(
+            index < HYPERVECTOR_BITS,
+            "hypervector bit index out of range"
+        );
         let mask = 1u64 << (index % 64);
-        if value { self.0[index / 64] |= mask; } else { self.0[index / 64] &= !mask; }
+        if value {
+            self.0[index / 64] |= mask;
+        } else {
+            self.0[index / 64] &= !mask;
+        }
     }
 
     /// Bind two vectors with XOR.
@@ -67,13 +81,15 @@ impl HyperVector {
     /// Circularly permute over the 10,000 logical dimensions (not padded bits).
     pub fn permute(&self, shift: usize) -> Self {
         let shift = shift % HYPERVECTOR_BITS;
-        if shift == 0 { return *self; }
+        if shift == 0 {
+            return *self;
+        }
         let mut out = Self::zero();
-        for word_index in 0..HYPERVECTOR_WORDS {
+        for (word_index, slot) in out.0.iter_mut().enumerate() {
             let destination = word_index * 64;
             let count = (HYPERVECTOR_BITS - destination).min(64);
             let source = (destination + HYPERVECTOR_BITS - shift) % HYPERVECTOR_BITS;
-            out.0[word_index] = self.read_circular(source, count);
+            *slot = self.read_circular(source, count);
         }
         out.mask_padding();
         out
@@ -103,7 +119,9 @@ impl HyperVector {
 
     /// Majority bundle. Ties deterministically resolve to zero; empty input is zero.
     pub fn bundle(vectors: &[Self]) -> Self {
-        if vectors.is_empty() { return Self::zero(); }
+        if vectors.is_empty() {
+            return Self::zero();
+        }
         // Fixed-size scratch keeps memory bounded and avoids one heap allocation
         // for every bundle operation. Count only set bits in each packed word.
         let mut counts = [0usize; HYPERVECTOR_BITS];
@@ -113,20 +131,27 @@ impl HyperVector {
                 while bits != 0 {
                     let bit = bits.trailing_zeros() as usize;
                     let index = word_index * 64 + bit;
-                    if index < HYPERVECTOR_BITS { counts[index] += 1; }
+                    if index < HYPERVECTOR_BITS {
+                        counts[index] += 1;
+                    }
                     bits &= bits - 1;
                 }
             }
         }
         let mut out = Self::zero();
         for (index, count) in counts.iter().enumerate() {
-            if count * 2 > vectors.len() { out.set_bit(index, true); }
+            if count * 2 > vectors.len() {
+                out.set_bit(index, true);
+            }
         }
         out
     }
 
+    /// Runtime-dispatched Hamming distance (AVX2 on supporting x86_64 CPUs,
+    /// portable scalar fallback elsewhere). Use hamming_distance_scalar when
+    /// an explicit reference kernel is required.
     pub fn hamming_distance(&self, other: &Self) -> u32 {
-        self.0.iter().zip(other.0.iter()).map(|(a, b)| (a ^ b).count_ones()).sum()
+        crate::simd::hamming_distance(self, other)
     }
 
     /// Similarity in integer basis points from 0 (different) through 10,000 (equal).
@@ -138,7 +163,9 @@ impl HyperVector {
     /// Encode whitespace-separated input by binding token identity with position,
     /// then majority-bundling the positioned vectors.
     pub fn encode_text(text: &str) -> Self {
-        let vectors: Vec<Self> = text.split_whitespace().enumerate()
+        let vectors: Vec<Self> = text
+            .split_whitespace()
+            .enumerate()
             .map(|(position, token)| Self::item(&token.to_lowercase()).permute(position))
             .collect();
         Self::bundle(&vectors)
@@ -155,13 +182,15 @@ impl HyperVector {
 mod tests {
     use super::*;
 
-    #[test] fn dimension_and_padding_are_exact() {
+    #[test]
+    fn dimension_and_padding_are_exact() {
         assert_eq!(HYPERVECTOR_BITS, 10_000);
         assert_eq!(HYPERVECTOR_WORDS, 157);
         let vector = HyperVector::from_seed(42);
         assert_eq!(vector.0[156] >> 16, 0);
     }
-    #[test] fn packed_permutation_matches_logical_bit_reference() {
+    #[test]
+    fn packed_permutation_matches_logical_bit_reference() {
         let input = HyperVector::from_seed(0xdeadbeef);
         for shift in [1, 63, 64, 9999, 10_001] {
             let actual = input.permute(shift);
@@ -169,38 +198,47 @@ mod tests {
             let mut expected = HyperVector::zero();
             for destination in 0..HYPERVECTOR_BITS {
                 let source = (destination + HYPERVECTOR_BITS - shift) % HYPERVECTOR_BITS;
-                if input.bit(source) { expected.set_bit(destination, true); }
+                if input.bit(source) {
+                    expected.set_bit(destination, true);
+                }
             }
             assert_eq!(actual, expected);
         }
     }
 
-    #[test] fn item_memory_is_deterministic_and_token_sensitive() {
+    #[test]
+    fn item_memory_is_deterministic_and_token_sensitive() {
         assert_eq!(HyperVector::item("borrow"), HyperVector::item("borrow"));
         assert_ne!(HyperVector::item("borrow"), HyperVector::item("move"));
     }
-    #[test] fn xor_binding_is_involutive() {
+    #[test]
+    fn xor_binding_is_involutive() {
         let a = HyperVector::from_seed(1);
         let b = HyperVector::from_seed(2);
         assert_eq!(a.bind(&b).bind(&b), a);
     }
-    #[test] fn permutation_wraps_over_logical_dimension() {
+    #[test]
+    fn permutation_wraps_over_logical_dimension() {
         let mut value = HyperVector::zero();
         value.set_bit(HYPERVECTOR_BITS - 1, true);
         assert!(value.permute(1).bit(0));
         assert_eq!(value.permute(HYPERVECTOR_BITS), value);
     }
-    #[test] fn majority_bundle_and_ties() {
+    #[test]
+    fn majority_bundle_and_ties() {
         let a = HyperVector::item("a");
         let b = HyperVector::item("b");
         assert_eq!(HyperVector::bundle(&[a, a, b]), a);
         let tied = HyperVector::bundle(&[a, b]);
         for i in 0..HYPERVECTOR_BITS {
-            if a.bit(i) != b.bit(i) { assert!(!tied.bit(i)); }
+            if a.bit(i) != b.bit(i) {
+                assert!(!tied.bit(i));
+            }
         }
         assert_eq!(HyperVector::bundle(&[]), HyperVector::zero());
     }
-    #[test] fn hamming_distance_and_integer_similarity() {
+    #[test]
+    fn hamming_distance_and_integer_similarity() {
         let a = HyperVector::zero();
         let mut b = a;
         b.set_bit(0, true);
@@ -208,8 +246,15 @@ mod tests {
         assert_eq!(a.similarity_basis_points(&a), 10_000);
         assert_eq!(a.similarity_basis_points(&b), 9_999);
     }
-    #[test] fn text_encoding_is_stable_and_order_sensitive() {
-        assert_eq!(HyperVector::encode_text("repair borrow"), HyperVector::encode_text("repair borrow"));
-        assert_ne!(HyperVector::encode_text("repair borrow"), HyperVector::encode_text("borrow repair"));
+    #[test]
+    fn text_encoding_is_stable_and_order_sensitive() {
+        assert_eq!(
+            HyperVector::encode_text("repair borrow"),
+            HyperVector::encode_text("repair borrow")
+        );
+        assert_ne!(
+            HyperVector::encode_text("repair borrow"),
+            HyperVector::encode_text("borrow repair")
+        );
     }
 }

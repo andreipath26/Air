@@ -1,21 +1,76 @@
 # AIR Coding Benchmarks
 
-**Status: GitHub Actions verifies the current Rust workspace and deterministic pipeline smoke. Historical model results remain unverified, and the original frozen gauntlet remains unavailable.**
+**Status: Verified on 2-vCPU Linux cloud VM (`llama-server` + `gemma-4-E2B-it-Q4_K_M.gguf` + `/dev/shm` `rustc`/`python3`) and GitHub Actions CI. Dell Latitude 7490 + `Qwen2.5-Coder-7B-Instruct` `Q4_K_M` + RAPL energy measurements remain required for final `G01-Code` / `G02-Code` hardware sign-off.**
 
-This report separates current CI checks and a deterministic pipeline smoke from historical pre-loss model results. The smoke uses static snippets and generated AIRW fixtures; Mode B uses `DeterministicMock` with no model. It did not run Gemma, SmolLM, Qwen, or any model on the Dell Latitude 7490.
+This report separates current CI checks and cloud-VM real-model gauntlet runs from historical pre-loss model results.
 
-## Latest main-targeted workflow verification — 2026-11-28
+## Real-model 30-case ablation & 240-case G01-Code gauntlet (2-vCPU cloud VM) — 2026-11-30
 
-- [Workspace CI run 270](https://github.com/andreipath26/Air/actions/runs/46129032054) completed successfully; all six jobs passed.
-- [Rust Coding Pipeline Smoke run 13](https://github.com/andreipath26/Air/actions/runs/46129032014) passed: 117 workspace tests, 0 failures; fuzzy routing 6/6; 12/12 static cases in both modes.
-- Mode A: 2.380 ms mean case smoke time, 80 ms CI command wall time, 196.69 MB process peak RSS.
-- Mode B: 2.324 ms mean case smoke time, 70 ms CI command wall time, 196.79 MB process peak RSS. Mode B uses `DeterministicMock`, not a model.
-- [Smoke artifact](https://github.com/andreipath26/Air/actions/runs/46129032014/artifacts/15256852798) records raw logs and case tables; SHA-256: `949dcdf063b489b008b89bbe73360921474139a316d810841726f7b0f5e741ff`; expires 2027-02-26.
-- The workflow now runs for pushes to main and pull requests targeting main. These remain CI-hosted smoke measurements, not Latitude 7490 or real-model measurements.
+Executed in `/dev/shm` with real `rustc --edition 2021` and `python3` compilation/unit-test verification (no mocks) and real `llama.cpp` (`llama-server`) inference using `unsloth/gemma-4-E2B-it-GGUF` (`gemma-4-E2B-it-Q4_K_M.gguf`) on a 2-vCPU Linux cloud VM (NOT Dell Latitude 7490 hardware; no RAPL energy telemetry available).
 
-## Current repository evidence map
+### 30-case Rust & Python `/dev/shm` gauntlet (`air-bench gauntlet`)
 
-The current tree contains the 12-case static Rust smoke suite at [`crates/air-slm/tests/pipeline_smoke.rs`](crates/air-slm/tests/pipeline_smoke.rs), its workflow at [`.github/workflows/pipeline-smoke.yml`](.github/workflows/pipeline-smoke.yml), and the Rust `air-slm` implementation under [`crates/air-slm`](crates/air-slm). The historical successful run and retained artifact are linked below. These current smoke assets are distinct from the older frozen input/evaluator package; see the [AIR evidence index](docs/research/air-evidence-index.md) for the full file/run inventory and the `llm.asm` assessment.
+| Mode | Passed | `pass@1` | Median (ms) | p95 (ms) | Tokens generated | `.airw` hit rate | Bench proc peak RSS (MB) | Notes |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| `raw-slm` (`gemma-4-e2b`) | 0/30 | 0.000 | — | — | 2,321 | 0.000 | — | Baseline before GBNF fix; Markdown backtick fence failures |
+| `decomp-only` (`gemma-4-e2b`) | 19/30 | 0.633 | 10,438.42 | 35,171.31 | 2,401 | 0.000 | — | HTN decomposition + 2-hop slice, no oracle retries |
+| `air-hybrid` (pre-GBNF fix, `gemma-4-e2b`) | 19/30 | 0.633 | 11,939.56 | 124,180.82 | 7,902 | 0.467 | — | Rigid single-line GBNF caused retry token bloat |
+| `air-native` (zero-LLM, `.airw` + `tree-sitter` synth) | 15/30 | 0.500 | 181.34 | 329.21 | 0 | 0.500 | 4.03 | Deterministic AST repair + signature-guided synthesis |
+| **`air-hybrid` (post-GBNF fix + `.airw` synth, `gemma-4-e2b`)** | **27/30** | **0.900** | **2,549.40** | **121,270.58** | **3,358** | **0.500** | **4.03** | Multi-line GBNF (`crates/air-slm/src/grammar.rs`) + `.airw` synth; 57.5% fewer tokens vs pre-fix; batched (`0..15`, `15..23`, `23..30`) |
+
+### 240-case `G01-Code` `/dev/shm` gauntlet (`air-bench gauntlet-240`)
+
+| Mode | Passed | `pass@1` | Abstention | Median (ms) | p95 (ms) | Tokens generated | `.airw` hit rate | Bench proc peak RSS (MB) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `air-native` (zero-LLM) | 230/240 | 0.958 | 40/40 | 287.87 | 352.96 | 0 | 0.792 | 4.16 |
+
+### 20-case held-out novel `/dev/shm` gauntlet (`air-bench gauntlet-novel`, zero `.airw` matches)
+
+10 novel Rust + 10 novel Python algorithmic/synthesis tasks with **zero** matching `.airw` or `tree-sitter` rules, testing out-of-distribution generalization and SLM fallback:
+
+| Mode | Passed | Rust | Python | `pass@1` | Median (ms) | p95 (ms) | Tokens generated | `.airw` hit rate | Bench proc peak RSS (MB) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `air-native` (zero-LLM) | 0/20 | 0/10 | 0/10 | 0.000 | 241.00 | 557.58 | 0 | 0.000 | 3.93 |
+| `raw-slm` (`gemma-4-e2b`) | 0/20 | 0/10 | 0/10 | 0.000 | 33,898.88 | 35,546.90 | 3,942 | 0.000 | 2.61 |
+| `decomp-only` (`gemma-4-e2b`) | 7/20 | 2/10 | 5/10 | 0.350 | 33,911.76 | 35,765.48 | 3,821 | 0.000 | 3.86 |
+| **`air-hybrid` (`gemma-4-e2b`)** | **8/20** | **2/10** | **6/10** | **0.400** | **105,611.43** | **136,494.49** | **9,548** | **0.000** | **3.90** |
+
+> [!NOTE]
+> These measurements were collected on a 2-vCPU cloud VM with `gemma-4-E2B-it-Q4_K_M.gguf` and measure `air-bench` process peak RSS (the `llama-server` child process holds the ~3.0 GB quantized model weights separately). Acceptance gates `G01-Code`, `G02-Code`, and coding `P22` still require physical Dell Latitude 7490 hardware runs with `Qwen2.5-Coder-7B-Instruct` (`Q4_K_M`) and RAPL energy measurements.
+
+## Consolidated validation — 2026-11-28 (latest)
+
+The consolidated coding development branch `feat/neuro-symbolic-dual-gauntlet` contains all 13 integration PRs; source baseline `a23763c538d005283eb0997fe6d00274cd62007e`. No open PRs remained at consolidation. The final validated PR head was `fd235c58afcc1e9aa9841e03e5e2f3d6424b57cc`: [full CI](https://github.com/andreipath26/Air/actions/runs/46194958240), [pipeline smoke](https://github.com/andreipath26/Air/actions/runs/46194958194), [Linux candidates](https://github.com/andreipath26/Air/actions/runs/46194958198) and [branch CI](https://github.com/andreipath26/Air/actions/runs/46194954540) passed. Smoke: 292 workspace tests, zero failures; fuzzy routing 6/6; deterministic Mode A and mock Mode B each 12/12. This is not a real-model or hardware acceptance run. G01-Code, G02-Code and coding P22 remain open.
+
+See [current implementation and deployment boundaries](docs/architecture/current-state.md).
+
+
+Core tests: 159 passed. Workspace count: 292 passed, 0 failed across 13 libtest summaries. The smoke gate now counts standalone libtest summaries only; intentionally failing nested harnesses remain tested. The final run covers real sandboxed Rust compilation and adversarial tests, but its coding pipeline Mode B uses a deterministic mock. No frozen held-out workload or real-model Dell measurement was executed. The earlier measurements below remain historical development evidence, not current performance claims.
+
+## Earlier engine-upgrade validation — 2026-11-28
+
+This fresh GitHub Actions session tested the merged AVX2/BITCOS, grammar/speculative decoding, compiler-repair, and AIRW distillation/AST-index changes on source commit `0ab2ad9fdd1a3da8646348108c38de84577e79f4`.
+
+- Full CI: [run 46131736305](https://github.com/andreipath26/Air/actions/runs/46131736305) — all six CI jobs passed.
+- Workspace and pipeline benchmark: [Rust Coding Pipeline Smoke run 46131736271](https://github.com/andreipath26/Air/actions/runs/46131736271) — **150 passed, 0 failed** across 11 libtest summaries; fuzzy routing **6/6**.
+- The Mode B step also ran the focused `air-core` compiler-repair tests and `air-slm` repair-adapter tests successfully.
+- Raw logs, per-case tables, resource measurements, and summaries: [artifact rust-pipeline-smoke-46131736271](https://github.com/andreipath26/Air/actions/runs/46131736271/artifacts/15258451615).
+
+| Mode | Cases passed | Failed | Mean case latency (ms) | CI smoke elapsed (ms) | Peak process RSS (MB) |
+|---|---:|---:|---:|---:|---:|
+| A: neuro-symbolic pipeline smoke | 12/12 | 0 | 2.094 | 60.0 | 196.70 |
+| B: dual + diagnostic repair + DeterministicMock SLM | 12/12 | 0 | 2.070 | 60.0 | 196.79 |
+
+Mode B was **0.024 ms (1.1%) faster per case** than Mode A in this run. The measured RSS differed by 0.09 MB (Mode B higher). This small difference is a GitHub-runner smoke result, not evidence of a stable performance gain. These are GitHub-hosted runner smoke measurements. The SLM backend was deterministic mock output; no live llama.cpp model inference or Dell Latitude 7490 measurement was performed.
+
+Merged engine PRs into `feat/neuro-symbolic-dual-gauntlet`:
+
+| PR | Merge commit |
+|---|---|
+| [#30 Grammar-constrained and n-gram speculative SLM decoding](https://github.com/andreipath26/Air/pull/30) | `9f74903bb9ac1a9a3a59edcf877bee752cf48ec1` |
+| [#28 Online distillation and AST symbol indexing](https://github.com/andreipath26/Air/pull/28) | `3bb1edd9f01f9a3c1ab2fe50f5d14728faaaa099` |
+| [#31 AVX2 HDC and BITCOS sparse ternary packing](https://github.com/andreipath26/Air/pull/31) | `f00496abe9c5bb5c5c5fb5c0262d45c5c1b6fb00` |
+| [#29 Compiler-in-the-loop diagnostic repair](https://github.com/andreipath26/Air/pull/29) | `4e49c604dc5d1656257890d377614b814dca90ac` |
 
 ## Local SLM capability boundary — Qwen family
 
@@ -24,7 +79,7 @@ The local `air-slm` adapter now identifies caller-provided local GGUFs as Gemma 
 - The Qwen integration's [CI workflow run #252](https://github.com/andreipath26/Air/actions/runs/46097252808) and [Rust Coding Pipeline Smoke run #7](https://github.com/andreipath26/Air/actions/runs/46097252832) both passed on PR head `28666737b13a080fcf6233e908e787914d559e5e`.
 - These checks verify the code path, context-clamp assertions, and deterministic test pipeline only. They do not validate model loading/inference, model output quality, or Dell runtime performance.
 
-## Latest CI verification — 2026-11-28
+## Earlier CI verification — 2026-11-28
 
 - CI workflow [run #243](https://github.com/andreipath26/Air/actions/runs/46096786108) completed successfully for head `77c185253b21d37cfadd9f70e88be9e95f5c42c5` (PR merge-ref checkout `da486ae1865e7a31223faf1cdbb518b5d4c74710`). The run summary reports **116 passed, 0 failed**; fuzzy routing passed **6/6**.
 - This validates the tested PR merge ref and its included workspace checks; it does not establish a 12-case hidden-gauntlet score or a combined `>=82/92` acceptance threshold for other branch states.

@@ -28,14 +28,24 @@ pub enum RouteAbstainReason {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PythonRoute {
-    Matched { kind: PythonRepairKind, score_per_mille: u16 },
-    Abstained { reason: RouteAbstainReason },
+    Matched {
+        kind: PythonRepairKind,
+        score_per_mille: u16,
+    },
+    Abstained {
+        reason: RouteAbstainReason,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PythonRepairTarget {
-    BareExcept { line_index: usize },
-    MutableDefault { function_line: usize, parameter: String },
+    BareExcept {
+        line_index: usize,
+    },
+    MutableDefault {
+        function_line: usize,
+        parameter: String,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,24 +59,24 @@ pub enum RepairAbstainReason {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PythonRepairOutcome {
-    Verified { kind: PythonRepairKind, source: String },
-    Abstained { reason: RepairAbstainReason },
+    Verified {
+        kind: PythonRepairKind,
+        source: String,
+    },
+    Abstained {
+        reason: RepairAbstainReason,
+    },
 }
 
 /// The caller owns Python parsing/execution. A candidate is returned to the
 /// runtime only if this oracle accepts the exact transformed source.
 pub trait PythonRepairOracle {
-    fn verify(
-        &self,
-        kind: PythonRepairKind,
-        before: &str,
-        after: &str,
-    ) -> OracleDecision;
+    fn verify(&self, kind: PythonRepairKind, before: &str, after: &str) -> OracleDecision;
 }
 
 const IGNORE: &[&str] = &[
-    "a", "an", "change", "code", "fix", "for", "from", "in", "please",
-    "python", "repair", "the", "to",
+    "a", "an", "change", "code", "fix", "for", "from", "in", "please", "python", "repair", "the",
+    "to",
 ];
 const BARE_EXCEPT_ALIASES: &[&[&str]] = &[
     &["bare", "except"],
@@ -87,12 +97,22 @@ const MUTABLE_DEFAULT_ALIASES: &[&[&str]] = &[
 /// Routes only a small curated vocabulary using token-set similarity.
 /// It does not infer arbitrary programming requests.
 pub fn route_prompt(prompt: &str) -> PythonRoute {
-    if prompt.is_empty() { return PythonRoute::Abstained { reason: RouteAbstainReason::Empty }; }
+    if prompt.is_empty() {
+        return PythonRoute::Abstained {
+            reason: RouteAbstainReason::Empty,
+        };
+    }
     if prompt.len() > MAX_PROMPT_BYTES {
-        return PythonRoute::Abstained { reason: RouteAbstainReason::TooLong };
+        return PythonRoute::Abstained {
+            reason: RouteAbstainReason::TooLong,
+        };
     }
     let tokens = normalize_tokens(prompt);
-    if tokens.is_empty() { return PythonRoute::Abstained { reason: RouteAbstainReason::NoMatch }; }
+    if tokens.is_empty() {
+        return PythonRoute::Abstained {
+            reason: RouteAbstainReason::NoMatch,
+        };
+    }
 
     let bare = best_alias_score(&tokens, BARE_EXCEPT_ALIASES);
     let mutable = best_alias_score(&tokens, MUTABLE_DEFAULT_ALIASES);
@@ -101,15 +121,28 @@ pub fn route_prompt(prompt: &str) -> PythonRoute {
     } else if mutable > bare {
         (PythonRepairKind::FreshMutableDefault, mutable, bare)
     } else if bare == 0 {
-        return PythonRoute::Abstained { reason: RouteAbstainReason::NoMatch };
+        return PythonRoute::Abstained {
+            reason: RouteAbstainReason::NoMatch,
+        };
     } else {
-        return PythonRoute::Abstained { reason: RouteAbstainReason::Ambiguous };
+        return PythonRoute::Abstained {
+            reason: RouteAbstainReason::Ambiguous,
+        };
     };
-    if best < MIN_ROUTE_SCORE { return PythonRoute::Abstained { reason: RouteAbstainReason::NoMatch }; }
-    if best.saturating_sub(other) < MIN_ROUTE_MARGIN {
-        return PythonRoute::Abstained { reason: RouteAbstainReason::Ambiguous };
+    if best < MIN_ROUTE_SCORE {
+        return PythonRoute::Abstained {
+            reason: RouteAbstainReason::NoMatch,
+        };
     }
-    PythonRoute::Matched { kind, score_per_mille: best }
+    if best.saturating_sub(other) < MIN_ROUTE_MARGIN {
+        return PythonRoute::Abstained {
+            reason: RouteAbstainReason::Ambiguous,
+        };
+    }
+    PythonRoute::Matched {
+        kind,
+        score_per_mille: best,
+    }
 }
 
 fn normalize_tokens(input: &str) -> BTreeSet<String> {
@@ -123,12 +156,19 @@ fn normalize_tokens(input: &str) -> BTreeSet<String> {
 }
 
 fn best_alias_score(tokens: &BTreeSet<String>, aliases: &[&[&str]]) -> u16 {
-    aliases.iter().map(|alias| {
-        let alias_set: BTreeSet<&str> = alias.iter().copied().collect();
-        let intersection = alias_set.iter().filter(|item| tokens.contains(**item)).count();
-        let union = alias_set.len() + tokens.len() - intersection;
-        if union == 0 { 0 } else { ((intersection * 1000) / union) as u16 }
-    }).max().unwrap_or(0)
+    aliases
+        .iter()
+        .map(|alias| {
+            let alias_set: BTreeSet<&str> = alias.iter().copied().collect();
+            let intersection = alias_set
+                .iter()
+                .filter(|item| tokens.contains(**item))
+                .count();
+            let union = alias_set.len() + tokens.len() - intersection;
+            (intersection * 1000).checked_div(union).unwrap_or(0) as u16
+        })
+        .max()
+        .unwrap_or(0)
 }
 
 /// Builds a patch candidate for exactly the supported shapes, asks the caller's
@@ -139,19 +179,28 @@ pub fn repair(
     oracle: Option<&dyn PythonRepairOracle>,
 ) -> PythonRepairOutcome {
     let Some(oracle) = oracle else {
-        return PythonRepairOutcome::Abstained { reason: RepairAbstainReason::NoOracle };
+        return PythonRepairOutcome::Abstained {
+            reason: RepairAbstainReason::NoOracle,
+        };
     };
     if source.len() > MAX_SOURCE_BYTES || line_count(source) > MAX_SOURCE_LINES {
-        return PythonRepairOutcome::Abstained { reason: RepairAbstainReason::InputTooLarge };
+        return PythonRepairOutcome::Abstained {
+            reason: RepairAbstainReason::InputTooLarge,
+        };
     }
     let (kind, candidate) = match propose(source, target) {
         Some(candidate) => candidate,
-        None => return PythonRepairOutcome::Abstained {
-            reason: RepairAbstainReason::UnsupportedSourceShape,
-        },
+        None => {
+            return PythonRepairOutcome::Abstained {
+                reason: RepairAbstainReason::UnsupportedSourceShape,
+            }
+        }
     };
     match oracle.verify(kind, source, &candidate) {
-        OracleDecision::Accept => PythonRepairOutcome::Verified { kind, source: candidate },
+        OracleDecision::Accept => PythonRepairOutcome::Verified {
+            kind,
+            source: candidate,
+        },
         OracleDecision::Reject => PythonRepairOutcome::Abstained {
             reason: RepairAbstainReason::OracleRejected,
         },
@@ -184,16 +233,15 @@ fn line_bounds(source: &str, wanted: usize) -> Option<(usize, usize, usize)> {
     }
     if line == wanted && start <= source.len() {
         let mut end = source.len();
-        if end > start && source.as_bytes()[end - 1] == b'\r' { end -= 1; }
+        if end > start && source.as_bytes()[end - 1] == b'\r' {
+            end -= 1;
+        }
         return Some((start, end, source.len()));
     }
     None
 }
 
-fn propose(
-    source: &str,
-    target: PythonRepairTarget,
-) -> Option<(PythonRepairKind, String)> {
+fn propose(source: &str, target: PythonRepairTarget) -> Option<(PythonRepairKind, String)> {
     match target {
         PythonRepairTarget::BareExcept { line_index } => {
             let (start, end, _) = line_bounds(source, line_index)?;
@@ -202,31 +250,47 @@ fn propose(
             let statement = &line[indent_len..];
             let tail = statement.strip_prefix("except:")?;
             let tail = tail.trim_start();
-            if !tail.is_empty() && !tail.starts_with('#') { return None; }
+            if !tail.is_empty() && !tail.starts_with('#') {
+                return None;
+            }
             let mut changed = source.to_owned();
-            changed.replace_range(start + indent_len..start + indent_len + "except:".len(), "except Exception:");
+            changed.replace_range(
+                start + indent_len..start + indent_len + "except:".len(),
+                "except Exception:",
+            );
             Some((PythonRepairKind::NarrowBareExcept, changed))
         }
-        PythonRepairTarget::MutableDefault { function_line, parameter } => {
-            propose_mutable_default(source, function_line, &parameter)
-                .map(|changed| (PythonRepairKind::FreshMutableDefault, changed))
-        }
+        PythonRepairTarget::MutableDefault {
+            function_line,
+            parameter,
+        } => propose_mutable_default(source, function_line, &parameter)
+            .map(|changed| (PythonRepairKind::FreshMutableDefault, changed)),
     }
 }
 
 fn propose_mutable_default(source: &str, function_line: usize, parameter: &str) -> Option<String> {
-    if !is_identifier(parameter) { return None; }
+    if !is_identifier(parameter) {
+        return None;
+    }
     let (line_start, line_end, line_full_end) = line_bounds(source, function_line)?;
-    if line_full_end == line_end { return None; } // signature needs a line ending and a body
+    if line_full_end == line_end {
+        return None;
+    } // signature needs a line ending and a body
     let line = &source[line_start..line_end];
     let signature_start = line.len() - line.trim_start_matches([' ', '\t']).len();
     let signature = &line[signature_start..];
     let open = signature.find('(')?;
-    if !signature.starts_with("def ") { return None; }
+    if !signature.starts_with("def ") {
+        return None;
+    }
     let function_name = signature[4..open].trim();
-    if !is_identifier(function_name) { return None; }
+    if !is_identifier(function_name) {
+        return None;
+    }
     let close = matching_paren(signature, open)?;
-    if signature[close + 1..].trim() != ":" { return None; }
+    if signature[close + 1..].trim() != ":" {
+        return None;
+    }
 
     let args_start = open + 1;
     let args_end = close;
@@ -236,9 +300,13 @@ fn propose_mutable_default(source: &str, function_line: usize, parameter: &str) 
     for (arg_start, arg_end) in ranges {
         let arg = &signature[args_start + arg_start..args_start + arg_end];
         let trimmed = arg.trim();
-        if trimmed.is_empty() { continue; }
+        if trimmed.is_empty() {
+            continue;
+        }
         let eq = top_level_byte(arg, b'=')?;
-        let Some(eq) = eq else { continue; };
+        let Some(eq) = eq else {
+            continue;
+        };
         let left = arg[..eq].trim();
         let default = arg[eq + 1..].trim();
         if default == "[]" || default == "{}" {
@@ -251,7 +319,9 @@ fn propose_mutable_default(source: &str, function_line: usize, parameter: &str) 
             }
         }
     }
-    if mutable_count != 1 { return None; }
+    if mutable_count != 1 {
+        return None;
+    }
     let (default_start, default_end) = matching_default?;
 
     let def_indent = &line[..signature_start];
@@ -278,9 +348,13 @@ fn propose_mutable_default(source: &str, function_line: usize, parameter: &str) 
     let body_indent = body_indent?;
     let statement = first_statement?;
     // Inserting before a docstring would change Python's function docstring semantics.
-    if statement.starts_with('"') || statement.starts_with('\'') { return None; }
+    if statement.starts_with('"') || statement.starts_with('\'') {
+        return None;
+    }
     let unit = &body_indent[def_indent.len()..];
-    if unit.bytes().any(|b| b != b' ' && b != b'\t') { return None; }
+    if unit.bytes().any(|b| b != b' ' && b != b'\t') {
+        return None;
+    }
 
     let mut changed = source.to_owned();
     let absolute_default_start = line_start + signature_start + default_start;
@@ -288,8 +362,15 @@ fn propose_mutable_default(source: &str, function_line: usize, parameter: &str) 
     let old_len = absolute_default_end - absolute_default_start;
     changed.replace_range(absolute_default_start..absolute_default_end, "None");
     let insertion = line_full_end + ("None".len() - old_len);
-    let newline = if source.as_bytes().get(line_end) == Some(&b'\r') { "\r\n" } else { "\n" };
-    let literal = if source[line_start + signature_start + default_start..line_start + signature_start + default_end] == *"[]" {
+    let newline = if source.as_bytes().get(line_end) == Some(&b'\r') {
+        "\r\n"
+    } else {
+        "\n"
+    };
+    let literal = if source
+        [line_start + signature_start + default_start..line_start + signature_start + default_end]
+        == *"[]"
+    {
         "[]"
     } else {
         "{}"
@@ -303,7 +384,9 @@ fn propose_mutable_default(source: &str, function_line: usize, parameter: &str) 
 
 fn is_identifier(value: &str) -> bool {
     let mut chars = value.chars();
-    let Some(first) = chars.next() else { return false; };
+    let Some(first) = chars.next() else {
+        return false;
+    };
     (first == '_' || first.is_ascii_alphabetic())
         && chars.all(|ch| ch == '_' || ch.is_ascii_alphanumeric())
 }
@@ -315,16 +398,26 @@ fn matching_paren(input: &str, open: usize) -> Option<usize> {
     let mut escaped = false;
     for (index, byte) in bytes.iter().copied().enumerate().skip(open) {
         if quote != 0 {
-            if escaped { escaped = false; }
-            else if byte == b'\\' { escaped = true; }
-            else if byte == quote { quote = 0; }
+            if escaped {
+                escaped = false;
+            } else if byte == b'\\' {
+                escaped = true;
+            } else if byte == quote {
+                quote = 0;
+            }
             continue;
         }
-        if byte == b'\'' || byte == b'"' { quote = byte; continue; }
-        if byte == b'(' { depth += 1; }
-        else if byte == b')' {
+        if byte == b'\'' || byte == b'"' {
+            quote = byte;
+            continue;
+        }
+        if byte == b'(' {
+            depth += 1;
+        } else if byte == b')' {
             depth -= 1;
-            if depth == 0 { return Some(index); }
+            if depth == 0 {
+                return Some(index);
+            }
         }
     }
     None
@@ -339,17 +432,34 @@ fn split_top_level(input: &str, delimiter: u8) -> Option<Vec<(usize, usize)>> {
     let mut escaped = false;
     for (index, byte) in bytes.iter().copied().enumerate() {
         if quote != 0 {
-            if escaped { escaped = false; }
-            else if byte == b'\\' { escaped = true; }
-            else if byte == quote { quote = 0; }
+            if escaped {
+                escaped = false;
+            } else if byte == b'\\' {
+                escaped = true;
+            } else if byte == quote {
+                quote = 0;
+            }
             continue;
         }
-        if byte == b'\'' || byte == b'"' { quote = byte; continue; }
+        if byte == b'\'' || byte == b'"' {
+            quote = byte;
+            continue;
+        }
         match byte {
             b'(' | b'[' | b'{' => stack.push(byte),
-            b')' => if stack.pop()? != b'(' { return None; },
-            b']' => if stack.pop()? != b'[' { return None; },
-            b'}' => if stack.pop()? != b'{' { return None; },
+            b')' => {
+                if stack.pop()? != b'(' {
+                    return None;
+                }
+            }
+            b']' => {
+                if stack.pop()? != b'[' {
+                    return None;
+                }
+            }
+            b'}' if stack.pop()? != b'{' => {
+                return None;
+            }
             _ => {}
         }
         if stack.is_empty() && byte == delimiter {
@@ -357,14 +467,20 @@ fn split_top_level(input: &str, delimiter: u8) -> Option<Vec<(usize, usize)>> {
             start = index + 1;
         }
     }
-    if quote != 0 || !stack.is_empty() { return None; }
+    if quote != 0 || !stack.is_empty() {
+        return None;
+    }
     parts.push((start, input.len()));
     Some(parts)
 }
 
 fn top_level_byte(input: &str, needle: u8) -> Option<Option<usize>> {
     split_top_level(input, needle).map(|parts| {
-        if parts.len() > 1 { Some(parts[0].1) } else { None }
+        if parts.len() > 1 {
+            Some(parts[0].1)
+        } else {
+            None
+        }
     })
 }
 
@@ -375,7 +491,11 @@ mod tests {
     struct ExactPostImage(&'static str);
     impl PythonRepairOracle for ExactPostImage {
         fn verify(&self, _: PythonRepairKind, _: &str, after: &str) -> OracleDecision {
-            if after == self.0 { OracleDecision::Accept } else { OracleDecision::Reject }
+            if after == self.0 {
+                OracleDecision::Accept
+            } else {
+                OracleDecision::Reject
+            }
         }
     }
 
@@ -383,19 +503,29 @@ mod tests {
     fn curated_aliases_route_python_repair_intents_only() {
         assert_eq!(
             route_prompt("Please narrow the bare-except clause"),
-            PythonRoute::Matched { kind: PythonRepairKind::NarrowBareExcept, score_per_mille: 750 }
+            PythonRoute::Matched {
+                kind: PythonRepairKind::NarrowBareExcept,
+                score_per_mille: 750
+            }
         );
         assert!(matches!(
             route_prompt("Make the mutable default list fresh"),
-            PythonRoute::Matched { kind: PythonRepairKind::FreshMutableDefault, .. }
+            PythonRoute::Matched {
+                kind: PythonRepairKind::FreshMutableDefault,
+                ..
+            }
         ));
         assert_eq!(
             route_prompt("fix a Python bug"),
-            PythonRoute::Abstained { reason: RouteAbstainReason::NoMatch }
+            PythonRoute::Abstained {
+                reason: RouteAbstainReason::NoMatch
+            }
         );
         assert_eq!(
             route_prompt(""),
-            PythonRoute::Abstained { reason: RouteAbstainReason::Empty }
+            PythonRoute::Abstained {
+                reason: RouteAbstainReason::Empty
+            }
         );
     }
 
@@ -408,10 +538,13 @@ mod tests {
             PythonRepairTarget::BareExcept { line_index: 2 },
             Some(&ExactPostImage(after)),
         );
-        assert_eq!(result, PythonRepairOutcome::Verified {
-            kind: PythonRepairKind::NarrowBareExcept,
-            source: after.to_string(),
-        });
+        assert_eq!(
+            result,
+            PythonRepairOutcome::Verified {
+                kind: PythonRepairKind::NarrowBareExcept,
+                source: after.to_string(),
+            }
+        );
     }
 
     #[test]
@@ -420,13 +553,19 @@ mod tests {
         let after = "def append_item(items=None):\n    if items is None:\n        items = []\n    return items\n";
         let result = repair(
             before,
-            PythonRepairTarget::MutableDefault { function_line: 0, parameter: "items".into() },
+            PythonRepairTarget::MutableDefault {
+                function_line: 0,
+                parameter: "items".into(),
+            },
             Some(&ExactPostImage(after)),
         );
-        assert_eq!(result, PythonRepairOutcome::Verified {
-            kind: PythonRepairKind::FreshMutableDefault,
-            source: after.to_string(),
-        });
+        assert_eq!(
+            result,
+            PythonRepairOutcome::Verified {
+                kind: PythonRepairKind::FreshMutableDefault,
+                source: after.to_string(),
+            }
+        );
     }
 
     #[test]
@@ -435,25 +574,43 @@ mod tests {
         let after = "class Cache:\n    def lookup(self, entries=None):\n        if entries is None:\n            entries = {}\n        return entries\n";
         let result = repair(
             before,
-            PythonRepairTarget::MutableDefault { function_line: 1, parameter: "entries".into() },
+            PythonRepairTarget::MutableDefault {
+                function_line: 1,
+                parameter: "entries".into(),
+            },
             Some(&ExactPostImage(after)),
         );
-        assert_eq!(result, PythonRepairOutcome::Verified {
-            kind: PythonRepairKind::FreshMutableDefault,
-            source: after.to_string(),
-        });
+        assert_eq!(
+            result,
+            PythonRepairOutcome::Verified {
+                kind: PythonRepairKind::FreshMutableDefault,
+                source: after.to_string(),
+            }
+        );
     }
 
     #[test]
     fn caller_oracle_rejection_and_missing_oracle_abstain() {
         let before = "try:\n    work()\nexcept:\n    recover()\n";
         assert_eq!(
-            repair(before, PythonRepairTarget::BareExcept { line_index: 2 }, None),
-            PythonRepairOutcome::Abstained { reason: RepairAbstainReason::NoOracle }
+            repair(
+                before,
+                PythonRepairTarget::BareExcept { line_index: 2 },
+                None
+            ),
+            PythonRepairOutcome::Abstained {
+                reason: RepairAbstainReason::NoOracle
+            }
         );
         assert_eq!(
-            repair(before, PythonRepairTarget::BareExcept { line_index: 2 }, Some(&ExactPostImage("different"))),
-            PythonRepairOutcome::Abstained { reason: RepairAbstainReason::OracleRejected }
+            repair(
+                before,
+                PythonRepairTarget::BareExcept { line_index: 2 },
+                Some(&ExactPostImage("different"))
+            ),
+            PythonRepairOutcome::Abstained {
+                reason: RepairAbstainReason::OracleRejected
+            }
         );
     }
 
@@ -466,10 +623,15 @@ mod tests {
             assert_eq!(
                 repair(
                     source,
-                    PythonRepairTarget::MutableDefault { function_line: 0, parameter: "items".into() },
+                    PythonRepairTarget::MutableDefault {
+                        function_line: 0,
+                        parameter: "items".into()
+                    },
                     Some(&ExactPostImage("unused")),
                 ),
-                PythonRepairOutcome::Abstained { reason: RepairAbstainReason::UnsupportedSourceShape }
+                PythonRepairOutcome::Abstained {
+                    reason: RepairAbstainReason::UnsupportedSourceShape
+                }
             );
         }
     }

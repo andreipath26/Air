@@ -5,3 +5,12 @@ edition.workspace = true
 
 [dependencies]
 air-core = { path = "../air-core" }
+air-neural = { path = "../air-neural" }
+air-slm = { path = "../air-slm" }
+air-weights = { path = "../air-weights" }
+libc = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tree-sitter = "0.25"
+tree-sitter-python = "0.23"
+tree-sitter-rust = "0.23"
