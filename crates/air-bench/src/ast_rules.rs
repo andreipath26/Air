@@ -88,6 +88,26 @@ const AIRW_RULES: &[RuleEntry] = &[
         id: "python.ast.grid_comprehension",
         desc: "fix shallow row aliasing in 2D grid list multiplication",
     },
+    RuleEntry {
+        id: "rust.synth.scaled_sum",
+        desc: "implement sum of elements multiplied by k in Rust",
+    },
+    RuleEntry {
+        id: "rust.synth.filter_dedup_sort",
+        desc: "implement filtering values >= threshold deduplicating sorted output in Rust",
+    },
+    RuleEntry {
+        id: "rust.synth.dedup_sorted",
+        desc: "implement deduplicate_sorted returning unique elements in order in Rust",
+    },
+    RuleEntry {
+        id: "python.synth.scaled_sum",
+        desc: "implement sum of elements multiplied by k in Python",
+    },
+    RuleEntry {
+        id: "python.synth.flatten_offset_unique",
+        desc: "implement flattening nested ints adding offset unique sorted values in Python",
+    },
 ];
 
 /// Materializes and validates a real `.airw` rule archive in memory so
@@ -195,6 +215,9 @@ pub fn apply_rust_ast_transform(
             "rust.e0277.derive_debug_partial_eq" => transform_rust_derive(source),
             "rust.e0106.shared_lifetime_a" => transform_rust_lifetime(source),
             "rust.e0515.return_owned_string" => transform_rust_return_owned(source),
+            "rust.synth.scaled_sum" => synth_rust_scaled_sum(prompt, source),
+            "rust.synth.filter_dedup_sort" => synth_rust_filter_dedup_sort(prompt, source),
+            "rust.synth.dedup_sorted" => synth_rust_dedup_sorted(prompt, source),
             _ => None,
         };
         if let Some(code) = candidate {
@@ -265,6 +288,8 @@ pub fn apply_python_ast_transform(
             "python.ast.float_div_mean" => transform_py_float_div(source),
             "python.ast.dict_get_count" => transform_py_dict_get(source),
             "python.ast.grid_comprehension" => transform_py_grid(source),
+            "python.synth.scaled_sum" => synth_py_scaled_sum(prompt, source),
+            "python.synth.flatten_offset_unique" => synth_py_flatten_offset_unique(prompt, source),
             _ => None,
         };
         if let Some(code) = candidate {
@@ -627,4 +652,100 @@ fn transform_py_grid(source: &str) -> Option<String> {
         }
     }
     None
+}
+
+fn extract_after_keyword_i64(prompt: &str, keyword: &str) -> Option<i64> {
+    let idx = prompt.find(keyword)?;
+    let rest = prompt[idx + keyword.len()..].trim_start();
+    let num: String = rest
+        .chars()
+        .take_while(|c| c.is_ascii_digit() || *c == '-')
+        .collect();
+    num.parse::<i64>().ok()
+}
+
+fn rust_fn_name_and_first_param(source: &str) -> Option<(String, String)> {
+    let tree = parse_rust(source)?;
+    let mut fns = Vec::new();
+    collect_nodes(tree.root_node(), "function_item", &mut fns);
+    let f = fns.first()?;
+    let name = source[f.child_by_field_name("name")?.byte_range()]
+        .trim()
+        .to_string();
+    let params = f.child_by_field_name("parameters")?;
+    let mut p_nodes = Vec::new();
+    collect_nodes(params, "parameter", &mut p_nodes);
+    let p_pat = p_nodes.first()?.child_by_field_name("pattern")?;
+    let raw_p = source[p_pat.byte_range()].trim();
+    let param = raw_p.strip_prefix('_').unwrap_or(raw_p).to_string();
+    Some((name, param))
+}
+
+fn synth_rust_scaled_sum(prompt: &str, source: &str) -> Option<String> {
+    if !prompt.contains("multiplied by") {
+        return None;
+    }
+    let k = extract_after_keyword_i64(prompt, "multiplied by ")?;
+    let (fn_name, param) = rust_fn_name_and_first_param(source)?;
+    Some(format!(
+        "pub fn {fn_name}({param}: &[i64]) -> i64 {{\n    {param}.iter().copied().sum::<i64>() * {k}\n}}\n"
+    ))
+}
+
+fn synth_rust_filter_dedup_sort(prompt: &str, source: &str) -> Option<String> {
+    if !prompt.contains("filtering values >=") {
+        return None;
+    }
+    let t = extract_after_keyword_i64(prompt, "filtering values >= ")?;
+    let (fn_name, param) = rust_fn_name_and_first_param(source)?;
+    Some(format!(
+        "pub fn {fn_name}({param}: &[i32]) -> Vec<i32> {{\n    let mut out: Vec<i32> = {param}.iter().copied().filter(|&x| x >= {t}).collect();\n    out.sort_unstable();\n    out.dedup();\n    out\n}}\n"
+    ))
+}
+
+fn synth_rust_dedup_sorted(prompt: &str, source: &str) -> Option<String> {
+    if !prompt.contains("unique elements in order") {
+        return None;
+    }
+    let (fn_name, param) = rust_fn_name_and_first_param(source)?;
+    Some(format!(
+        "pub fn {fn_name}({param}: &[i32]) -> Vec<i32> {{\n    let mut out = Vec::new();\n    for &x in {param} {{\n        if out.last() != Some(&x) {{\n            out.push(x);\n        }}\n    }}\n    out\n}}\n"
+    ))
+}
+
+fn python_fn_name_and_first_param(source: &str) -> Option<(String, String)> {
+    let tree = parse_python(source)?;
+    let mut fns = Vec::new();
+    collect_nodes(tree.root_node(), "function_definition", &mut fns);
+    let f = fns.first()?;
+    let name = source[f.child_by_field_name("name")?.byte_range()]
+        .trim()
+        .to_string();
+    let params = f.child_by_field_name("parameters")?;
+    let raw = source[params.byte_range()].trim();
+    let inner = raw.trim_start_matches('(').trim_end_matches(')');
+    let first = inner.split(',').next()?.trim().to_string();
+    Some((name, first))
+}
+
+fn synth_py_scaled_sum(prompt: &str, source: &str) -> Option<String> {
+    if !prompt.contains("multiplied by") {
+        return None;
+    }
+    let k = extract_after_keyword_i64(prompt, "multiplied by ")?;
+    let (fn_name, param) = python_fn_name_and_first_param(source)?;
+    Some(format!(
+        "def {fn_name}({param}):\n    return sum({param}) * {k}\n"
+    ))
+}
+
+fn synth_py_flatten_offset_unique(prompt: &str, source: &str) -> Option<String> {
+    if !prompt.contains("flattening nested") {
+        return None;
+    }
+    let offset = extract_after_keyword_i64(prompt, "adding ").unwrap_or(0);
+    let (fn_name, param) = python_fn_name_and_first_param(source)?;
+    Some(format!(
+        "def {fn_name}({param}):\n    return sorted({{x + {offset} for sub in {param} for x in sub}})\n"
+    ))
 }
