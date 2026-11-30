@@ -123,30 +123,30 @@ impl OutputGrammar {
 // A structured source subset covering declarations, function signatures, and
 // balanced code blocks. The block rule is recursive so nested Rust blocks work.
 const RUST_GBNF: &str = r##"root ::= ws item (ws item)*
-item ::= function | struct_decl | enum_decl | trait_decl | use_decl | type_decl | const_decl | impl_decl | comment
-function ::= visibility "async "? "fn " identifier generics? "(" text ")" return_type? ws block
-struct_decl ::= visibility "struct " identifier generics? ws (";" | "{" text "}")
-enum_decl ::= visibility "enum " identifier generics? ws "{" text "}"
-trait_decl ::= visibility "trait " identifier generics? ws "{" text "}"
-impl_decl ::= "impl " generics? text "{" (block | text)* "}"
-use_decl ::= visibility "use " text ";"
-type_decl ::= visibility "type " identifier generics? ws "=" text ";"
-const_decl ::= visibility ("const " | "static ") identifier ws ":" text "=" text ";"
+item ::= function | struct-decl | enum-decl | trait-decl | use-decl | type-decl | const-decl | impl-decl | comment
+function ::= visibility "async "? "fn " identifier generics? "(" text ")" return-type? ws block
+struct-decl ::= visibility "struct " identifier generics? ws (";" | "{" text "}")
+enum-decl ::= visibility "enum " identifier generics? ws "{" text "}"
+trait-decl ::= visibility "trait " identifier generics? ws "{" text "}"
+impl-decl ::= "impl " generics? text "{" (block | text)* "}"
+use-decl ::= visibility "use " text ";"
+type-decl ::= visibility "type " identifier generics? ws "=" text ";"
+const-decl ::= visibility ("const " | "static ") identifier ws ":" text "=" text ";"
 comment ::= "//" text
 visibility ::= "pub " | "pub(crate) " | ""
-return_type ::= " -> " text
+return-type ::= " -> " text
 generics ::= "<" text ">"
 identifier ::= [A-Za-z_][A-Za-z0-9_]*
-block ::= "{" (block | block_char)* "}"
-block_char ::= [^{}]
+block ::= "{" (block | block-char)* "}"
+block-char ::= [^{}]
 text ::= [^;{}()]+
 ws ::= [ \t\r\n]*
 "##;
 
 const PYTHON_GBNF: &str = r##"root ::= statement (newline statement)*
-statement ::= function | async_function | class | import | assignment | control | comment
+statement ::= function | async-function | class | import | assignment | control | comment
 function ::= indent? "def " identifier "(" text ")" text? ":"
-async_function ::= indent? "async def " identifier "(" text ")" text? ":"
+async-function ::= indent? "async def " identifier "(" text ")" text? ":"
 class ::= indent? "class " identifier text? ":"
 import ::= indent? ("import " | "from ") text
 assignment ::= indent? identifier text? "=" text
@@ -158,10 +158,10 @@ text ::= [^\r\n]+
 newline ::= "\r"? "\n"
 "##;
 
-const UNIFIED_DIFF_GBNF: &str = r##"root ::= file_header hunk+
-file_header ::= "--- " line newline "+++ " line newline
-hunk ::= "@@ " line "@@" newline diff_line*
-diff_line ::= ("+" | "-" | " ") line newline | "\\ No newline at end of file" newline
+const UNIFIED_DIFF_GBNF: &str = r##"root ::= file-header hunk+
+file-header ::= "--- " line newline "+++ " line newline
+hunk ::= "@@ " line "@@" newline diff-line*
+diff-line ::= ("+" | "-" | " ") line newline | "\\ No newline at end of file" newline
 line ::= [^\r\n]*
 newline ::= "\r"? "\n"
 "##;
@@ -179,8 +179,17 @@ mod tests {
             OutputGrammar::SearchReplace,
             OutputGrammar::GitHubToolCall,
         ] {
-            assert!(grammar.gbnf().starts_with("root ::= "));
-            assert!(grammar.gbnf().contains("\n"));
+            let gbnf = grammar.gbnf();
+            assert!(gbnf.starts_with("root ::= "));
+            assert!(gbnf.contains("\n"));
+            for line in gbnf.lines().filter(|l| !l.trim().is_empty()) {
+                let lhs = line.split("::=").next().unwrap().trim();
+                assert!(
+                    lhs.chars()
+                        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'),
+                    "GBNF rule name '{lhs}' must not contain underscores for llama.cpp compatibility"
+                );
+            }
         }
         assert!(OutputGrammar::Rust
             .filter_output("pub fn answer() -> u32 { 42 }")

@@ -93,7 +93,7 @@ impl Indexed {
             100,
             Some(move || {
                 budget
-                    .fetch_update(
+                    .try_update(
                         std::sync::atomic::Ordering::Relaxed,
                         std::sync::atomic::Ordering::Relaxed,
                         |n| n.checked_sub(100),
@@ -185,6 +185,9 @@ impl Indexed {
         Ok(self
             .conn
             .query_row("SELECT count(*) FROM facts", [], |r| r.get(0))?)
+    }
+    pub fn is_empty(&self) -> Result<bool> {
+        Ok(self.len()? == 0)
     }
     pub fn lookup(&self, s: &str, r: &str) -> Result<Retrieved> {
         self.select(

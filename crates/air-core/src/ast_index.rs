@@ -1,12 +1,7 @@
 //! Lightweight incremental Rust/Python signature index stored in a memory-mappable AIRW archive.
 use air_weights::{ArchiveBuilder, ArchiveError, ArchiveReader};
 use serde::{Deserialize, Serialize};
-use std::{
-    collections::BTreeMap,
-    error::Error,
-    fmt, fs, io,
-    path::{Path, PathBuf},
-};
+use std::{collections::BTreeMap, error::Error, fmt, fs, io, path::Path};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct AstSymbol {
@@ -297,6 +292,7 @@ mod tests {
     use super::*;
     use std::{
         fs,
+        path::PathBuf,
         sync::atomic::{AtomicUsize, Ordering},
     };
     static NEXT: AtomicUsize = AtomicUsize::new(0);

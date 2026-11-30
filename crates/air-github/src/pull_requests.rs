@@ -7,6 +7,7 @@ use reqwest::Method;
 use serde_json::{json, Value};
 
 impl GitHubClient {
+    #[allow(clippy::too_many_arguments)]
     pub fn create_pull_request(
         &self,
         owner: &str,
@@ -68,6 +69,7 @@ impl GitHubClient {
             Some(request),
         )
     }
+    #[allow(clippy::too_many_arguments)]
     pub fn create_review_comment(
         &self,
         owner: &str,

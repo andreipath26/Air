@@ -165,11 +165,7 @@ fn best_alias_score(tokens: &BTreeSet<String>, aliases: &[&[&str]]) -> u16 {
                 .filter(|item| tokens.contains(**item))
                 .count();
             let union = alias_set.len() + tokens.len() - intersection;
-            if union == 0 {
-                0
-            } else {
-                ((intersection * 1000) / union) as u16
-            }
+            (intersection * 1000).checked_div(union).unwrap_or(0) as u16
         })
         .max()
         .unwrap_or(0)
@@ -461,10 +457,8 @@ fn split_top_level(input: &str, delimiter: u8) -> Option<Vec<(usize, usize)>> {
                     return None;
                 }
             }
-            b'}' => {
-                if stack.pop()? != b'{' {
-                    return None;
-                }
+            b'}' if stack.pop()? != b'{' => {
+                return None;
             }
             _ => {}
         }

@@ -189,7 +189,7 @@ fn declaration_kind(language: CodeLanguage, kind: &str) -> Option<&'static str> 
         _ => None,
     }
 }
-fn node_name<'a>(source: &'a [u8], node: Node<'_>) -> Option<String> {
+fn node_name(source: &[u8], node: Node<'_>) -> Option<String> {
     if let Some(name) = node.child_by_field_name("name") {
         return Some(
             name.utf8_text(source)

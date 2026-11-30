@@ -317,7 +317,7 @@ mod tests {
             router.set_weight(bit % 2, bit, weight).unwrap();
         }
         let got = router.score(&input);
-        for output in 0..2 {
+        for (output, got_item) in got.iter().enumerate().take(2) {
             let mut expected = 0i32;
             for bit in 0..HYPERVECTOR_BITS {
                 let x = if input.bit(bit) { 1 } else { -1 };
@@ -327,13 +327,13 @@ mod tests {
                     Ternary::Negative => -x,
                 };
             }
-            assert_eq!(got[output].score, expected);
+            assert_eq!(got_item.score, expected);
         }
     }
 
     #[test]
     fn bounded_parallel_batch_matches_sequential_order() {
-        let inputs: Vec<_> = (0..8).map(|seed| HyperVector::from_seed(seed)).collect();
+        let inputs: Vec<_> = (0..8).map(HyperVector::from_seed).collect();
         let router = PackedTernaryRouter::new(HYPERVECTOR_BITS, 4, 10).unwrap();
         let sequential = router.score_batch(&inputs);
         let parallel = router.score_batch_parallel(&inputs, 3).unwrap();

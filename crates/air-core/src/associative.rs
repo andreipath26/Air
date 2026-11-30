@@ -34,13 +34,9 @@ impl Signature {
         }
     }
 }
+#[derive(Default)]
 pub struct Associative {
     items: Vec<(String, Signature)>,
-}
-impl Default for Associative {
-    fn default() -> Self {
-        Self { items: vec![] }
-    }
 }
 impl Associative {
     pub fn insert(&mut self, label: &str, text: &str) -> Result<()> {

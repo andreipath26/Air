@@ -1,3 +1,4 @@
+#![allow(clippy::possible_missing_else)]
 mod coding_cli;
 use air_core::store::{parse_tsv, Fact, Store};
 use std::{

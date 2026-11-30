@@ -1,5 +1,5 @@
 //! Normalized compiler diagnostics and /dev/shm-backed sandbox invocation helpers.
-use crate::sandbox::{run_sandboxed, LandlockMode, SandboxConfig, SandboxOutput};
+use crate::sandbox::{run_sandboxed, SandboxConfig, SandboxOutput};
 use serde::{Deserialize, Serialize};
 use std::{
     ffi::{OsStr, OsString},

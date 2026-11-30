@@ -438,6 +438,7 @@ fn build_seccomp_filter(allow_vfork: bool, allow_fork: bool) -> Vec<libc::sock_f
     const SECCOMP_RET_ERRNO: u32 = 0x0005_0000;
     const SECCOMP_RET_ALLOW: u32 = 0x7fff_0000;
     const AUDIT_ARCH_X86_64: u32 = 0xc000_003e;
+    #[allow(dead_code)]
     const AUDIT_ARCH_AARCH64: u32 = 0xc000_00b7;
     const OFF_ARCH: u32 = 4;
     const OFF_NR: u32 = 0;
@@ -801,9 +802,7 @@ pub fn run_sandboxed_with_env(
                     return Err(io::Error::last_os_error());
                 }
                 if do_landlock {
-                    if let Err(error) = apply_landlock(&prepared) {
-                        return Err(error);
-                    }
+                    apply_landlock(&prepared)?;
                 }
                 install_seccomp(&prepared.seccomp)?;
                 Ok(())

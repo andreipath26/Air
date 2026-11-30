@@ -1,6 +1,6 @@
 //! CPU llama.cpp server integration, resource bounds, and verified escalation.
 use crate::grammar::OutputGrammar;
-use crate::prompt::{StablePrompt, StablePromptBuilder, STABLE_SYSTEM_PROMPT};
+use crate::prompt::{StablePrompt, StablePromptBuilder};
 use air_core::verification::GeneratedOutputVerifier;
 use serde_json::{json, Value};
 use std::{
@@ -148,7 +148,7 @@ impl SpeculativeConfig {
             return;
         }
         args.extend([
-            format!("--spec-type=ngram-simple").into(),
+            "--spec-type=ngram-simple".to_string().into(),
             format!("--spec-ngram-simple-size-n={}", self.ngram_size_n).into(),
             format!("--spec-ngram-simple-size-m={}", self.ngram_size_m).into(),
             format!("--spec-ngram-simple-min-hits={}", self.min_hits).into(),
@@ -211,11 +211,7 @@ fn prlimit_command_args(
         OsString::from(threads.to_string()),
         OsString::from("--threads-batch"),
         OsString::from(threads.to_string()),
-        OsString::from("--load-mode=mmap"),
         OsString::from("--cache-prompt"),
-        OsString::from("--cache-reuse=64"),
-        OsString::from("--cache-type-k=q8_0"),
-        OsString::from("--cache-type-v=q8_0"),
         OsString::from("--no-webui"),
     ];
     speculative.append_server_args(&mut args);
@@ -954,13 +950,14 @@ mod prlimit_tests {
     use super::*;
     #[test]
     fn speculative_flags_propagate_to_llama_server_without_extra_model() {
-        let mut config = SpeculativeConfig::default();
-        config.enabled = true;
-        config.min_draft_tokens = 1;
-        config.max_draft_tokens = 7;
-        config.ngram_size_n = 8;
-        config.ngram_size_m = 32;
-        config.min_hits = 2;
+        let config = SpeculativeConfig {
+            enabled: true,
+            min_draft_tokens: 1,
+            max_draft_tokens: 7,
+            ngram_size_n: 8,
+            ngram_size_m: 32,
+            min_hits: 2,
+        };
         let args = prlimit_command_args(
             Path::new("/usr/bin/llama-server"),
             Path::new("/models/local.gguf"),
@@ -1040,16 +1037,21 @@ mod prlimit_tests {
                     .windows(2)
                     .any(|pair| pair[0] == "--threads" && pair[1] == "4")
         );
-        for flag in [
+        for flag in ["--cache-prompt", "--no-webui"] {
+            assert!(
+                text.contains(&flag.to_owned()),
+                "missing runner flag {flag}"
+            );
+        }
+        for unsupported in [
             "--load-mode=mmap",
-            "--cache-prompt",
             "--cache-reuse=64",
             "--cache-type-k=q8_0",
             "--cache-type-v=q8_0",
         ] {
             assert!(
-                text.contains(&flag.to_owned()),
-                "missing runner cache flag {flag}"
+                !text.contains(&unsupported.to_owned()),
+                "unsupported llama-server flag {unsupported} should not be emitted"
             );
         }
     }

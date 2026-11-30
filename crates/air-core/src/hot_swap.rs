@@ -7,7 +7,7 @@
 
 use crate::{
     compiler_repair::{parse_json_diagnostics, CompilerDiagnostic},
-    sandbox::{run_sandboxed, Enforcement, EnforcementReport, SandboxConfig},
+    sandbox::{run_sandboxed, EnforcementReport, SandboxConfig},
 };
 use sha2::{Digest, Sha256};
 use std::{
@@ -179,7 +179,7 @@ impl WarmRustVerifier {
         if !supported_edition(edition) {
             return Err(HotSwapError::InvalidEdition);
         }
-        let workspace_root = workspace_root.as_ref().canonicalize()?;
+        let _workspace_root = workspace_root.as_ref().canonicalize()?;
         let deps_dir = deps_dir.as_ref().canonicalize()?;
         let externs = discover_rlibs(&deps_dir)?;
         let scratch = select_scratch_workspace()?;
@@ -757,6 +757,7 @@ fn exec_probe_succeeds(_directory: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sandbox::Enforcement;
 
     fn artifact_dir_for_test() -> PathBuf {
         static TEST_DEPS: OnceLock<PathBuf> = OnceLock::new();

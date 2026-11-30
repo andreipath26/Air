@@ -59,7 +59,7 @@ impl GitHubClient {
     pub fn read_file(&self, owner: &str, repo: &str, path: &str, reference: &str) -> Result<Value> {
         let encoded = path
             .split('/')
-            .map(|p| url_encode(p))
+            .map(url_encode)
             .collect::<Vec<_>>()
             .join("/");
         self.rest(

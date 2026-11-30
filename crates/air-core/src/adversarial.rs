@@ -331,11 +331,8 @@ fn synthesize_borrow_contention(
                 continue;
             }
             let mut args = baseline.to_vec();
-            args[shared_index] = if shared == "&str" {
-                "&_air_value".into()
-            } else {
-                "&_air_value".into()
-            };
+            let _ = shared;
+            args[shared_index] = "&_air_value".into();
             args[mutable_index] = "&mut _air_value".into();
             let call = format!("{}({})", function.name, args.join(", "));
             let source = format!(
@@ -663,7 +660,7 @@ impl RootlessAdversarialRunner {
     ) -> std::io::Result<bool> {
         use crate::compiler_repair::parse_json_diagnostics;
         use std::ffi::OsString;
-        use std::io;
+
         let (rustc, sysroot) = Self::rustc_paths()?;
         let workspace = self.allocate_workspace()?;
         let result = (|| {
@@ -776,17 +773,11 @@ impl SandboxedAdversarialRunner for RootlessAdversarialRunner {
 
         let mut adversarial_passed = 0usize;
         for (index, probe) in probes.iter().enumerate() {
-            let probe_source = if probe.expected == ExpectedOutcome::CompileRejected {
-                format!(
-                    "{candidate}\n#[test] fn air_generated_probe_{index}() {{ {} }}",
-                    probe.source
-                )
-            } else {
-                format!(
-                    "{candidate}\n#[test] fn air_generated_probe_{index}() {{ {} }}",
-                    probe.source
-                )
-            };
+            let _ = probe.expected;
+            let probe_source = format!(
+                "{candidate}\n#[test] fn air_generated_probe_{index}() {{ {} }}",
+                probe.source
+            );
             let expect_borrow_rejection = probe.expected == ExpectedOutcome::CompileRejected;
             if self.compile_test_harness(&probe_source, true, expect_borrow_rejection)? {
                 adversarial_passed += 1;
