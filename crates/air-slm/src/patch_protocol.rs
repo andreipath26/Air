@@ -17,9 +17,13 @@ pub fn patch_prompt(task: &str, source: &str) -> String {
 
 pub fn filter_search_replace(text: &str) -> Result<Vec<SearchReplaceBlock>, String> {
     let trimmed = text.trim();
-    if trimmed.contains("\x60\x60\x60") { return Err("patch output cannot contain Markdown fences".into()); }
+    if trimmed.contains("\x60\x60\x60") {
+        return Err("patch output cannot contain Markdown fences".into());
+    }
     let blocks = parse_search_replace(trimmed).map_err(|error| error.to_string())?;
-    if blocks.is_empty() { return Err("patch output is empty".into()); }
+    if blocks.is_empty() {
+        return Err("patch output is empty".into());
+    }
     Ok(blocks)
 }
 

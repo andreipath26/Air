@@ -26,8 +26,11 @@ pub fn hamming_distance(a: &HyperVector, b: &HyperVector) -> u32 {
 #[inline]
 pub fn hamming_distance_scalar(a: &HyperVector, b: &HyperVector) -> u32 {
     let full_words = HYPERVECTOR_WORDS - 1;
-    let whole = a.0[..full_words].iter().zip(&b.0[..full_words])
-        .map(|(x, y)| (x ^ y).count_ones()).sum::<u32>();
+    let whole = a.0[..full_words]
+        .iter()
+        .zip(&b.0[..full_words])
+        .map(|(x, y)| (x ^ y).count_ones())
+        .sum::<u32>();
     let logical_tail_mask = (1u64 << (crate::hdc::HYPERVECTOR_BITS % 64)) - 1;
     whole + ((a.0[full_words] ^ b.0[full_words]) & logical_tail_mask).count_ones()
 }
@@ -41,10 +44,7 @@ unsafe fn hamming_distance_avx2(a: &HyperVector, b: &HyperVector) -> u32 {
     unsafe fn csa(a: __m256i, b: __m256i, c: __m256i) -> (__m256i, __m256i) {
         let u = _mm256_xor_si256(a, b);
         let ones = _mm256_xor_si256(u, c);
-        let twos = _mm256_or_si256(
-            _mm256_and_si256(a, b),
-            _mm256_and_si256(u, c),
-        );
+        let twos = _mm256_or_si256(_mm256_and_si256(a, b), _mm256_and_si256(u, c));
         (twos, ones)
     }
 
@@ -64,8 +64,8 @@ unsafe fn hamming_distance_avx2(a: &HyperVector, b: &HyperVector) -> u32 {
     let vector_count = (HYPERVECTOR_WORDS * std::mem::size_of::<u64>()) / 32;
     let triplets = vector_count / 3;
     let lut = _mm256_setr_epi8(
-        0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4,
-        0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4,
+        0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4, 0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3,
+        3, 4,
     );
     let nibble_mask = _mm256_set1_epi8(0x0f);
     let zero = _mm256_setzero_si256();
@@ -89,10 +89,7 @@ unsafe fn hamming_distance_avx2(a: &HyperVector, b: &HyperVector) -> u32 {
             _mm256_loadu_si256(right.add(offset + 64).cast::<__m256i>()),
         );
         let (twos, ones) = csa(x0, x1, x2);
-        total_lanes = _mm256_add_epi64(
-            total_lanes,
-            popcount_lanes(ones, lut, nibble_mask),
-        );
+        total_lanes = _mm256_add_epi64(total_lanes, popcount_lanes(ones, lut, nibble_mask));
         total_lanes = _mm256_add_epi64(
             total_lanes,
             _mm256_slli_epi64(popcount_lanes(twos, lut, nibble_mask), 1),
@@ -106,10 +103,7 @@ unsafe fn hamming_distance_avx2(a: &HyperVector, b: &HyperVector) -> u32 {
             _mm256_loadu_si256(left.add(offset).cast::<__m256i>()),
             _mm256_loadu_si256(right.add(offset).cast::<__m256i>()),
         );
-        total_lanes = _mm256_add_epi64(
-            total_lanes,
-            popcount_lanes(diff, lut, nibble_mask),
-        );
+        total_lanes = _mm256_add_epi64(total_lanes, popcount_lanes(diff, lut, nibble_mask));
     }
 
     let mut lanes = [0u64; 4];

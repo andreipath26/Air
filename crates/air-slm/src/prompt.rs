@@ -13,8 +13,12 @@ pub struct StablePrompt {
     user_prompt: String,
 }
 impl StablePrompt {
-    pub fn system_prefix(&self) -> &str { &self.system_prefix }
-    pub fn user_prompt(&self) -> &str { &self.user_prompt }
+    pub fn system_prefix(&self) -> &str {
+        &self.system_prefix
+    }
+    pub fn user_prompt(&self) -> &str {
+        &self.user_prompt
+    }
 }
 
 /// Canonicalizes retrieved signatures so two requests with the same symbol set
@@ -25,17 +29,24 @@ pub struct StablePromptBuilder {
 }
 impl StablePromptBuilder {
     pub fn new<I, S>(symbols: I) -> Result<Self, String>
-    where I: IntoIterator<Item=S>, S: Into<String> {
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
         let mut symbol_signatures = BTreeSet::new();
         let mut bytes = 0usize;
         for symbol in symbols {
             let symbol = symbol.into().trim().to_owned();
-            if symbol.is_empty() { continue; }
+            if symbol.is_empty() {
+                continue;
+            }
             if symbol.len() > MAX_SYMBOL_BYTES || symbol_signatures.len() >= MAX_SYMBOLS {
                 return Err("retrieved symbol context exceeds its deterministic bounds".into());
             }
             bytes = bytes.saturating_add(symbol.len());
-            if bytes > MAX_SYMBOL_BYTES { return Err("retrieved symbol context exceeds its byte budget".into()); }
+            if bytes > MAX_SYMBOL_BYTES {
+                return Err("retrieved symbol context exceeds its byte budget".into());
+            }
             symbol_signatures.insert(symbol);
         }
         Ok(Self { symbol_signatures })
@@ -57,7 +68,10 @@ impl StablePromptBuilder {
         if system_prefix.len() > MAX_SYSTEM_PROMPT_BYTES {
             return Err("system prompt exceeds its byte limit".into());
         }
-        Ok(StablePrompt { system_prefix, user_prompt: task.to_owned() })
+        Ok(StablePrompt {
+            system_prefix,
+            user_prompt: task.to_owned(),
+        })
     }
 }
 
@@ -68,16 +82,26 @@ mod tests {
     use super::*;
     #[test]
     fn system_prefix_is_byte_identical_for_same_symbols_in_any_order() {
-        let a = StablePromptBuilder::new(["pub fn parse(x: &str) -> Result<u32, E>", "struct State"]).unwrap();
-        let b = StablePromptBuilder::new(["struct State", "pub fn parse(x: &str) -> Result<u32, E>"]).unwrap();
+        let a =
+            StablePromptBuilder::new(["pub fn parse(x: &str) -> Result<u32, E>", "struct State"])
+                .unwrap();
+        let b =
+            StablePromptBuilder::new(["struct State", "pub fn parse(x: &str) -> Result<u32, E>"])
+                .unwrap();
         let first = a.build("deep repair task").unwrap();
         let second = b.build("follow-up repair task").unwrap();
-        assert_eq!(first.system_prefix().as_bytes(), second.system_prefix().as_bytes());
+        assert_eq!(
+            first.system_prefix().as_bytes(),
+            second.system_prefix().as_bytes()
+        );
         assert_ne!(first.user_prompt(), second.user_prompt());
     }
     #[test]
     fn prompt_context_is_bounded_and_deduplicated() {
-        let prompt = StablePromptBuilder::new(["fn f() {}", "fn f() {}", ""]).unwrap().build("task").unwrap();
+        let prompt = StablePromptBuilder::new(["fn f() {}", "fn f() {}", ""])
+            .unwrap()
+            .build("task")
+            .unwrap();
         assert_eq!(prompt.system_prefix().matches("fn f() {}").count(), 1);
         assert!(StablePromptBuilder::default().build("").is_err());
         assert!(StablePromptBuilder::new(["x".repeat(MAX_SYMBOL_BYTES + 1)]).is_err());

@@ -43,12 +43,17 @@ pub struct CompilerDiagnostic {
 
 impl CompilerDiagnostic {
     pub fn primary_span(&self) -> Option<&SourceSpan> {
-        self.spans.iter().find(|span| span.is_primary).or_else(|| self.spans.first())
+        self.spans
+            .iter()
+            .find(|span| span.is_primary)
+            .or_else(|| self.spans.first())
     }
 
     pub fn is_structural_borrow_or_lifetime_error(&self) -> bool {
         match self.code.as_deref() {
-            Some("E0382" | "E0502" | "E0596" | "E0106" | "E0261" | "E0495" | "E0597" | "E0621") => true,
+            Some("E0382" | "E0502" | "E0596" | "E0106" | "E0261" | "E0495" | "E0597" | "E0621") => {
+                true
+            }
             _ => self.message.to_ascii_lowercase().contains("lifetime") && self.level == "error",
         }
     }
@@ -68,7 +73,8 @@ impl CompilerDiagnostic {
                 "column_end": span.column_end,
                 "label": span.label,
             }))
-        }).to_string()
+        })
+        .to_string()
     }
 }
 
@@ -80,16 +86,27 @@ pub fn parse_json_diagnostics(input: &str) -> Vec<CompilerDiagnostic> {
         if line.len() > MAX_DIAGNOSTIC_LINE_BYTES || diagnostics.len() >= MAX_DIAGNOSTICS {
             continue;
         }
-        let Ok(root) = serde_json::from_str::<Value>(line) else { continue };
+        let Ok(root) = serde_json::from_str::<Value>(line) else {
+            continue;
+        };
         let message = if root.get("reason").and_then(Value::as_str) == Some("compiler-message") {
-            let Some(message) = root.get("message") else { continue };
+            let Some(message) = root.get("message") else {
+                continue;
+            };
             message
         } else {
             &root
         };
-        let Some(text) = message.get("message").and_then(Value::as_str) else { continue };
-        let level = message.get("level").and_then(Value::as_str).unwrap_or("unknown").to_owned();
-        let code = message.get("code")
+        let Some(text) = message.get("message").and_then(Value::as_str) else {
+            continue;
+        };
+        let level = message
+            .get("level")
+            .and_then(Value::as_str)
+            .unwrap_or("unknown")
+            .to_owned();
+        let code = message
+            .get("code")
             .and_then(|value| value.get("code"))
             .and_then(Value::as_str)
             .map(str::to_owned);
@@ -109,29 +126,48 @@ pub fn parse_json_diagnostics(input: &str) -> Vec<CompilerDiagnostic> {
 }
 
 fn parse_spans(value: Option<&Value>, output: &mut Vec<SourceSpan>, suggestions_only: bool) {
-    let Some(items) = value.and_then(Value::as_array) else { return };
+    let Some(items) = value.and_then(Value::as_array) else {
+        return;
+    };
     for item in items {
-        let Some(file_name) = item.get("file_name").and_then(Value::as_str) else { continue };
+        let Some(file_name) = item.get("file_name").and_then(Value::as_str) else {
+            continue;
+        };
         let span = SourceSpan {
             file_name: file_name.to_owned(),
             line_start: item.get("line_start").and_then(Value::as_u64).unwrap_or(0) as usize,
-            column_start: item.get("column_start").and_then(Value::as_u64).unwrap_or(0) as usize,
+            column_start: item
+                .get("column_start")
+                .and_then(Value::as_u64)
+                .unwrap_or(0) as usize,
             line_end: item.get("line_end").and_then(Value::as_u64).unwrap_or(0) as usize,
             column_end: item.get("column_end").and_then(Value::as_u64).unwrap_or(0) as usize,
-            is_primary: item.get("is_primary").and_then(Value::as_bool).unwrap_or(false),
+            is_primary: item
+                .get("is_primary")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
             label: item.get("label").and_then(Value::as_str).map(str::to_owned),
         };
-        if !suggestions_only { output.push(span); }
+        if !suggestions_only {
+            output.push(span);
+        }
     }
 }
 
 fn collect_suggestions(value: &Value, output: &mut Vec<SuggestedEdit>) {
     if let Some(items) = value.get("spans").and_then(Value::as_array) {
         for item in items {
-            let Some(replacement) = item.get("suggested_replacement").and_then(Value::as_str) else { continue };
-            let applicability = item.get("suggestion_applicability")
-                .and_then(Value::as_str).unwrap_or("Unspecified");
-            if applicability != "MachineApplicable" { continue; }
+            let Some(replacement) = item.get("suggested_replacement").and_then(Value::as_str)
+            else {
+                continue;
+            };
+            let applicability = item
+                .get("suggestion_applicability")
+                .and_then(Value::as_str)
+                .unwrap_or("Unspecified");
+            if applicability != "MachineApplicable" {
+                continue;
+            }
             let mut one = Vec::new();
             parse_spans(Some(&Value::Array(vec![item.clone()])), &mut one, false);
             if let Some(span) = one.pop() {
@@ -153,19 +189,29 @@ fn collect_suggestions(value: &Value, output: &mut Vec<SuggestedEdit>) {
 /// Convert rustc's 1-based line/byte-column coordinates into a source offset.
 /// Returns None if a span falls outside the supplied source snippet.
 fn source_offset(source: &str, line: usize, column: usize) -> Option<usize> {
-    if line == 0 || column == 0 { return None; }
+    if line == 0 || column == 0 {
+        return None;
+    }
     let mut offset = 0usize;
     for (index, text) in source.split_inclusive('\n').enumerate() {
         if index + 1 == line {
             let byte_column = column - 1;
-            if byte_column > text.trim_end_matches('\n').len() { return None; }
+            if byte_column > text.trim_end_matches('\n').len() {
+                return None;
+            }
             let at = offset.checked_add(byte_column)?;
-            if !source.is_char_boundary(at) { return None; }
+            if !source.is_char_boundary(at) {
+                return None;
+            }
             return Some(at);
         }
         offset = offset.checked_add(text.len())?;
     }
-    if line == source.lines().count() + 1 && column == 1 { Some(source.len()) } else { None }
+    if line == source.lines().count() + 1 && column == 1 {
+        Some(source.len())
+    } else {
+        None
+    }
 }
 
 fn edit_range(source: &str, span: &SourceSpan) -> Option<Range<usize>> {
@@ -176,15 +222,28 @@ fn edit_range(source: &str, span: &SourceSpan) -> Option<Range<usize>> {
 
 /// Apply rustc edits only when every edit is MachineApplicable, in-bounds,
 /// single-file and non-overlapping. Edits are applied from right to left.
-pub fn apply_machine_applicable_edits(source: &str, diagnostic: &CompilerDiagnostic) -> Option<String> {
-    if diagnostic.machine_applicable_edits.is_empty() { return None; }
+pub fn apply_machine_applicable_edits(
+    source: &str,
+    diagnostic: &CompilerDiagnostic,
+) -> Option<String> {
+    if diagnostic.machine_applicable_edits.is_empty() {
+        return None;
+    }
     let first_file = &diagnostic.machine_applicable_edits.first()?.span.file_name;
-    let mut edits: Vec<_> = diagnostic.machine_applicable_edits.iter().map(|edit| {
-        if edit.applicability != "MachineApplicable" || &edit.span.file_name != first_file { return None; }
-        Some((edit_range(source, &edit.span)?, edit.replacement.as_str()))
-    }).collect::<Option<_>>()?;
+    let mut edits: Vec<_> = diagnostic
+        .machine_applicable_edits
+        .iter()
+        .map(|edit| {
+            if edit.applicability != "MachineApplicable" || &edit.span.file_name != first_file {
+                return None;
+            }
+            Some((edit_range(source, &edit.span)?, edit.replacement.as_str()))
+        })
+        .collect::<Option<_>>()?;
     edits.sort_by_key(|(range, _)| range.start);
-    if edits.windows(2).any(|pair| pair[0].0.end > pair[1].0.start) { return None; }
+    if edits.windows(2).any(|pair| pair[0].0.end > pair[1].0.start) {
+        return None;
+    }
     let mut patched = source.to_owned();
     for (range, replacement) in edits.into_iter().rev() {
         patched.replace_range(range, replacement);
@@ -201,20 +260,29 @@ pub struct SymbolicPatch {
 /// Conservative Tier 1 patches. Rustc's machine-applicable suggestions take
 /// precedence. Heuristic edits are limited to a uniquely identified missing
 /// `mut` binding or a small allowlist of standard-library imports.
-pub fn tier1_symbolic_patch(source: &str, diagnostic: &CompilerDiagnostic) -> Option<SymbolicPatch> {
+pub fn tier1_symbolic_patch(
+    source: &str,
+    diagnostic: &CompilerDiagnostic,
+) -> Option<SymbolicPatch> {
     if let Some(source) = apply_machine_applicable_edits(source, diagnostic) {
-        return Some(SymbolicPatch { source, rule: "rustc-machine-applicable" });
+        return Some(SymbolicPatch {
+            source,
+            rule: "rustc-machine-applicable",
+        });
     }
 
-    if diagnostic.code.as_deref() == Some("E0596")
-        && diagnostic.message.contains("as mutable")
-    {
+    if diagnostic.code.as_deref() == Some("E0596") && diagnostic.message.contains("as mutable") {
         if let Some(name) = first_backticked(&diagnostic.message) {
             let needle = format!("let {name}");
-            let mut_positions: Vec<_> = source.match_indices(&needle)
+            let mut_positions: Vec<_> = source
+                .match_indices(&needle)
                 .filter(|(index, _)| {
-                    let after = source.get(index + needle.len()..).and_then(|tail| tail.chars().next());
-                    after.map(|ch| !(ch.is_ascii_alphanumeric() || ch == '_')).unwrap_or(true)
+                    let after = source
+                        .get(index + needle.len()..)
+                        .and_then(|tail| tail.chars().next());
+                    after
+                        .map(|ch| !(ch.is_ascii_alphanumeric() || ch == '_'))
+                        .unwrap_or(true)
                 })
                 .collect();
             if mut_positions.len() == 1 {
@@ -222,7 +290,10 @@ pub fn tier1_symbolic_patch(source: &str, diagnostic: &CompilerDiagnostic) -> Op
                 let insert_at = index + "let ".len();
                 let mut patched = source.to_owned();
                 patched.insert_str(insert_at, "mut ");
-                return Some(SymbolicPatch { source: patched, rule: "insert-mut-binding" });
+                return Some(SymbolicPatch {
+                    source: patched,
+                    rule: "insert-mut-binding",
+                });
             }
         }
     }
@@ -230,8 +301,16 @@ pub fn tier1_symbolic_patch(source: &str, diagnostic: &CompilerDiagnostic) -> Op
     if matches!(diagnostic.code.as_deref(), Some("E0433" | "E0425")) {
         if let Some(name) = first_backticked(&diagnostic.message) {
             const STD_MODULES: &[&str] = &[
-                "cmp", "collections", "env", "fs", "io", "path", "process",
-                "sync", "thread", "time",
+                "cmp",
+                "collections",
+                "env",
+                "fs",
+                "io",
+                "path",
+                "process",
+                "sync",
+                "thread",
+                "time",
             ];
             if STD_MODULES.contains(&name.as_str()) {
                 let import = format!("use std::{name};\n");
@@ -253,7 +332,11 @@ fn first_backticked(message: &str) -> Option<String> {
     let rest = &message[start..];
     let end = rest.find('`')?;
     let name = &rest[..end];
-    if !name.is_empty() && name.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_') {
+    if !name.is_empty()
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+    {
         Some(name.to_owned())
     } else {
         None
@@ -282,22 +365,32 @@ pub enum RepairResult {
     Unchanged,
 }
 
-fn targeted_request(source: &str, diagnostic: &CompilerDiagnostic) -> Option<(TargetedRepairRequest, Range<usize>)> {
+fn targeted_request(
+    source: &str,
+    diagnostic: &CompilerDiagnostic,
+) -> Option<(TargetedRepairRequest, Range<usize>)> {
     let span = diagnostic.primary_span()?;
-    if span.line_start == 0 || span.line_end < span.line_start { return None; }
+    if span.line_start == 0 || span.line_end < span.line_start {
+        return None;
+    }
     let lines: Vec<_> = source.split_inclusive('\n').collect();
     let start = span.line_start.saturating_sub(1).min(lines.len());
     let end = span.line_end.min(lines.len());
     let context = lines.get(start..end)?.concat();
-    if context.is_empty() || context.len() > MAX_REPAIR_CONTEXT_BYTES { return None; }
+    if context.is_empty() || context.len() > MAX_REPAIR_CONTEXT_BYTES {
+        return None;
+    }
     let byte_start: usize = lines.iter().take(start).map(|line| line.len()).sum();
     let byte_end = byte_start + context.len();
-    Some((TargetedRepairRequest {
-        code_span: context,
-        diagnostic_json: diagnostic.summary_json(),
-        line_start: span.line_start,
-        line_end: span.line_end,
-    }, byte_start..byte_end))
+    Some((
+        TargetedRepairRequest {
+            code_span: context,
+            diagnostic_json: diagnostic.summary_json(),
+            line_start: span.line_start,
+            line_end: span.line_end,
+        },
+        byte_start..byte_end,
+    ))
 }
 
 /// Run the deterministic tier first. If it cannot repair a borrow/lifetime
@@ -308,27 +401,53 @@ pub fn repair_diagnostic<B: TargetedRepairBackend>(
     backend: Option<&B>,
 ) -> RepairResult {
     if let Some(patch) = tier1_symbolic_patch(source, diagnostic) {
-        return RepairResult::Tier1 { source: patch.source, rule: patch.rule };
+        return RepairResult::Tier1 {
+            source: patch.source,
+            rule: patch.rule,
+        };
     }
-    if !diagnostic.is_structural_borrow_or_lifetime_error() { return RepairResult::Unchanged; }
-    let Some(backend) = backend else { return RepairResult::Unchanged };
-    let Some((mut request, mut range)) = targeted_request(source, diagnostic) else { return RepairResult::Unchanged };
+    if !diagnostic.is_structural_borrow_or_lifetime_error() {
+        return RepairResult::Unchanged;
+    }
+    let Some(backend) = backend else {
+        return RepairResult::Unchanged;
+    };
+    let Some((mut request, mut range)) = targeted_request(source, diagnostic) else {
+        return RepairResult::Unchanged;
+    };
     let mut whole = source.to_owned();
     let mut turns = 0;
     while turns < MAX_TARGETED_REPAIR_TURNS {
         turns += 1;
-        let Ok(replacement) = backend.repair_span(&request) else { break };
-        if replacement.is_empty() || replacement.len() > MAX_REPAIR_CONTEXT_BYTES
-            || replacement == request.code_span { break; }
+        let Ok(replacement) = backend.repair_span(&request) else {
+            break;
+        };
+        if replacement.is_empty()
+            || replacement.len() > MAX_REPAIR_CONTEXT_BYTES
+            || replacement == request.code_span
+        {
+            break;
+        }
         whole.replace_range(range.clone(), &replacement);
         range.end = range.start + replacement.len();
         request.code_span = replacement;
-        if request.code_span.len() > MAX_REPAIR_CONTEXT_BYTES { break; }
+        if request.code_span.len() > MAX_REPAIR_CONTEXT_BYTES {
+            break;
+        }
         // This is a targeted proposal loop; the caller must re-run rustc and
         // air-core verification before accepting the result.
-        if turns == MAX_TARGETED_REPAIR_TURNS { break; }
+        if turns == MAX_TARGETED_REPAIR_TURNS {
+            break;
+        }
     }
-    if turns > 0 && whole != source { RepairResult::Tier2 { source: whole, turns } } else { RepairResult::Unchanged }
+    if turns > 0 && whole != source {
+        RepairResult::Tier2 {
+            source: whole,
+            turns,
+        }
+    } else {
+        RepairResult::Unchanged
+    }
 }
 
 /// Result of a direct, dependency-free rustc metadata check.
@@ -352,10 +471,16 @@ pub fn run_rustc_json_check(source: &str, edition: &str) -> std::io::Result<Rust
     const MAX_SOURCE_BYTES: usize = 1_048_576;
 
     if source.len() > MAX_SOURCE_BYTES {
-        return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "source exceeds rustc check limit"));
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "source exceeds rustc check limit",
+        ));
     }
     if !matches!(edition, "2015" | "2018" | "2021" | "2024") {
-        return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "unsupported Rust edition"));
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "unsupported Rust edition",
+        ));
     }
 
     let temp_dir = std::env::temp_dir();
@@ -364,25 +489,33 @@ pub fn run_rustc_json_check(source: &str, edition: &str) -> std::io::Result<Rust
         let id = NEXT_TEMP_ID.fetch_add(1, Ordering::Relaxed);
         let candidate = temp_dir.join(format!("air-rustc-check-{}-{id}", std::process::id()));
         match std::fs::create_dir(&candidate) {
-            Ok(()) => { work_dir = Some(candidate); break; }
+            Ok(()) => {
+                work_dir = Some(candidate);
+                break;
+            }
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(error) => return Err(error),
         }
     }
-    let work_dir = work_dir.ok_or_else(|| std::io::Error::new(
-        std::io::ErrorKind::AlreadyExists, "could not allocate a rustc check directory"
-    ))?;
+    let work_dir = work_dir.ok_or_else(|| {
+        std::io::Error::new(
+            std::io::ErrorKind::AlreadyExists,
+            "could not allocate a rustc check directory",
+        )
+    })?;
     let source_path = work_dir.join("input.rs");
     let output_path = work_dir.join("input.rmeta");
     let execution = (|| {
         std::fs::write(&source_path, source)?;
         std::process::Command::new("rustc")
             .arg("--error-format=json")
-            .arg("--edition").arg(edition)
+            .arg("--edition")
+            .arg(edition)
             .arg("--crate-type=lib")
             .arg("--crate-name=air_verification_input")
             .arg("--emit=metadata")
-            .arg("-o").arg(&output_path)
+            .arg("-o")
+            .arg(&output_path)
             .arg(&source_path)
             .output()
     })();
@@ -410,7 +543,8 @@ mod tests {
             "level": "error",
             "code": {"code": code},
             "spans": spans,
-        }).to_string();
+        })
+        .to_string();
         parse_json_diagnostics(&json).remove(0)
     }
 
@@ -433,7 +567,11 @@ mod tests {
     #[test]
     fn tier1_adds_mut_to_unambiguous_binding() {
         let source = "fn f() {\n    let x = String::new();\n    x.push('a');\n}";
-        let diag = diagnostic("E0596", "cannot borrow `x` as mutable, as it is not declared as mutable", Value::Array(vec![]));
+        let diag = diagnostic(
+            "E0596",
+            "cannot borrow `x` as mutable, as it is not declared as mutable",
+            Value::Array(vec![]),
+        );
         let patched = tier1_symbolic_patch(source, &diag).unwrap();
         assert_eq!(patched.rule, "insert-mut-binding");
         assert!(patched.source.contains("let mut x"));
@@ -442,10 +580,18 @@ mod tests {
     #[test]
     fn tier1_imports_only_allowlisted_std_modules() {
         let source = r#"fn f() { let _ = fs::read("x"); }"#;
-        let diag = diagnostic("E0433", "failed to resolve: use of undeclared crate or module `fs`", Value::Array(vec![]));
+        let diag = diagnostic(
+            "E0433",
+            "failed to resolve: use of undeclared crate or module `fs`",
+            Value::Array(vec![]),
+        );
         let patched = tier1_symbolic_patch(source, &diag).unwrap();
         assert!(patched.source.starts_with("use std::fs;\n"));
-        let unknown = diagnostic("E0433", "failed to resolve: use of undeclared crate or module `dangerous`", Value::Array(vec![]));
+        let unknown = diagnostic(
+            "E0433",
+            "failed to resolve: use of undeclared crate or module `dangerous`",
+            Value::Array(vec![]),
+        );
         assert!(tier1_symbolic_patch(source, &unknown).is_none());
     }
 
@@ -456,7 +602,10 @@ mod tests {
             "is_primary":true,"suggested_replacement":"x.clone()","suggestion_applicability":"MachineApplicable"
         }]);
         let diag = diagnostic("E0382", "use of moved value", spans);
-        assert_eq!(apply_machine_applicable_edits("let y = x;", &diag).as_deref(), Some("let y = x.clone();"));
+        assert_eq!(
+            apply_machine_applicable_edits("let y = x;", &diag).as_deref(),
+            Some("let y = x.clone();")
+        );
     }
 
     struct TwoTurn;
@@ -489,15 +638,22 @@ mod tests {
 
     #[test]
     fn rustc_runner_returns_structured_diagnostics() {
-        let source = "fn fail() { let value = String::from(\"x\"); drop(value); println!(\"{}\", value); }";
+        let source =
+            "fn fail() { let value = String::from(\"x\"); drop(value); println!(\"{}\", value); }";
         let checked = run_rustc_json_check(source, "2021").expect("rustc is available in Rust CI");
         assert!(!checked.success);
-        assert!(checked.diagnostics.iter().any(|diagnostic| diagnostic.code.as_deref() == Some("E0382")));
+        assert!(checked
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code.as_deref() == Some("E0382")));
     }
 
     #[test]
     fn malformed_and_oversized_json_are_ignored() {
-        let oversized = format!("{{\"message\":\"{}\"}}", "x".repeat(MAX_DIAGNOSTIC_LINE_BYTES));
+        let oversized = format!(
+            "{{\"message\":\"{}\"}}",
+            "x".repeat(MAX_DIAGNOSTIC_LINE_BYTES)
+        );
         assert!(parse_json_diagnostics(&oversized).is_empty());
         assert!(parse_json_diagnostics("not json").is_empty());
     }

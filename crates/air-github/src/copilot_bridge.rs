@@ -5,7 +5,11 @@
 //! described in docs/copilot-bridge.md. The feature is disabled by default.
 
 use crate::error::{ApiError, Result};
-use reqwest::{blocking::{Client, Response}, redirect::Policy, Url};
+use reqwest::{
+    blocking::{Client, Response},
+    redirect::Policy,
+    Url,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
@@ -36,7 +40,10 @@ impl fmt::Debug for CopilotBridgeConfig {
             .field("endpoint", &self.endpoint)
             .field("enabled", &self.enabled)
             .field("allowed_repositories", &self.allowed_repositories)
-            .field("bridge_token", &self.bridge_token.as_ref().map(|_| "[REDACTED]"))
+            .field(
+                "bridge_token",
+                &self.bridge_token.as_ref().map(|_| "[REDACTED]"),
+            )
             .finish()
     }
 }
@@ -120,7 +127,10 @@ struct HttpTransport {
 impl HttpTransport {
     fn new() -> Result<Self> {
         let client = Client::builder()
-            .user_agent(concat!("air-github-copilot-bridge/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!(
+                "air-github-copilot-bridge/",
+                env!("CARGO_PKG_VERSION")
+            ))
             .timeout(Duration::from_secs(20))
             .redirect(Policy::none())
             .build()?;
@@ -129,12 +139,19 @@ impl HttpTransport {
 
     fn decode(response: Response) -> Result<Value> {
         let status = response.status();
-        if response.content_length().is_some_and(|length| length > MAX_RESPONSE_BYTES as u64) {
-            return Err(ApiError::InvalidInput("Copilot bridge response exceeds 1 MiB".into()));
+        if response
+            .content_length()
+            .is_some_and(|length| length > MAX_RESPONSE_BYTES as u64)
+        {
+            return Err(ApiError::InvalidInput(
+                "Copilot bridge response exceeds 1 MiB".into(),
+            ));
         }
         let bytes = response.bytes()?;
         if bytes.len() > MAX_RESPONSE_BYTES {
-            return Err(ApiError::InvalidInput("Copilot bridge response exceeds 1 MiB".into()));
+            return Err(ApiError::InvalidInput(
+                "Copilot bridge response exceeds 1 MiB".into(),
+            ));
         }
         if !status.is_success() {
             let body = String::from_utf8_lossy(&bytes);
@@ -153,7 +170,11 @@ impl HttpTransport {
 
 impl CopilotBridgeTransport for HttpTransport {
     fn post_json(&self, url: &str, bearer_token: Option<&str>, body: Value) -> Result<Value> {
-        let mut request = self.client.post(url).header("Accept", "application/json").json(&body);
+        let mut request = self
+            .client
+            .post(url)
+            .header("Accept", "application/json")
+            .json(&body);
         if let Some(token) = bearer_token.filter(|t| !t.is_empty()) {
             request = request.bearer_auth(token);
         }
@@ -216,7 +237,9 @@ impl CopilotBridge {
     ) -> Result<CopilotJobStatus> {
         self.ensure_enabled(repository)?;
         if issue_number == 0 {
-            return Err(ApiError::InvalidInput("issue number must be positive".into()));
+            return Err(ApiError::InvalidInput(
+                "issue number must be positive".into(),
+            ));
         }
         validate_intent(intent, &intent_metadata)?;
         if let Some(base) = base_ref {
@@ -248,7 +271,9 @@ impl CopilotBridge {
         self.ensure_enabled(repository)?;
         validate_base_ref(base_ref)?;
         if title.trim().is_empty() || title.len() > 512 {
-            return Err(ApiError::InvalidInput("PR title must contain 1–512 bytes".into()));
+            return Err(ApiError::InvalidInput(
+                "PR title must contain 1–512 bytes".into(),
+            ));
         }
         if body.len() > 65_536 {
             return Err(ApiError::InvalidInput("PR body exceeds 64 KiB".into()));
@@ -267,21 +292,22 @@ impl CopilotBridge {
     }
 
     /// Get a job's current state from the configured bridge.
-    pub fn get_copilot_job_status(&self, repository: &str, job_id: &str) -> Result<CopilotJobStatus> {
+    pub fn get_copilot_job_status(
+        &self,
+        repository: &str,
+        job_id: &str,
+    ) -> Result<CopilotJobStatus> {
         self.ensure_enabled(repository)?;
         if job_id.trim().is_empty() || job_id.len() > 256 {
-            return Err(ApiError::InvalidInput("job id must contain 1–256 bytes".into()));
+            return Err(ApiError::InvalidInput(
+                "job id must contain 1–256 bytes".into(),
+            ));
         }
-        let (owner, repo) = repository.split_once('/').expect("repository validated by ensure_enabled");
-        let url = self.bridge_url_segments(&[
-            "v1",
-            "copilot",
-            "repos",
-            owner,
-            repo,
-            "jobs",
-            job_id,
-        ])?;
+        let (owner, repo) = repository
+            .split_once('/')
+            .expect("repository validated by ensure_enabled");
+        let url =
+            self.bridge_url_segments(&["v1", "copilot", "repos", owner, repo, "jobs", job_id])?;
         let value = self
             .transport
             .get_json(&url, self.config.bridge_token.as_deref())?;
@@ -319,8 +345,15 @@ impl CopilotBridge {
                     .into(),
             ));
         }
-        if self.config.bridge_token.as_deref().is_some_and(str::is_empty) {
-            return Err(ApiError::InvalidInput("bridge token must not be empty".into()));
+        if self
+            .config
+            .bridge_token
+            .as_deref()
+            .is_some_and(str::is_empty)
+        {
+            return Err(ApiError::InvalidInput(
+                "bridge token must not be empty".into(),
+            ));
         }
         Ok(())
     }
@@ -370,17 +403,15 @@ fn validate_endpoint(endpoint: &str) -> Result<()> {
 fn validate_repository(repository: &str) -> Result<()> {
     let parts: Vec<&str> = repository.split('/').collect();
     if parts.len() != 2
-        || parts
-            .iter()
-            .any(|part| {
-                part.is_empty()
-                    || *part == "."
-                    || *part == ".."
-                    || part.len() > 100
-                    || !part
-                        .bytes()
-                        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
-            })
+        || parts.iter().any(|part| {
+            part.is_empty()
+                || *part == "."
+                || *part == ".."
+                || part.len() > 100
+                || !part
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+        })
     {
         return Err(ApiError::InvalidInput(
             "repository must be an owner/name pair".into(),
@@ -425,7 +456,6 @@ fn validate_intent(intent: &str, metadata: &Value) -> Result<()> {
     Ok(())
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -437,11 +467,10 @@ mod tests {
 
     impl CopilotBridgeTransport for MockTransport {
         fn post_json(&self, url: &str, token: Option<&str>, body: Value) -> Result<Value> {
-            self.calls.lock().unwrap().push((
-                url.to_owned(),
-                token.map(str::to_owned),
-                body,
-            ));
+            self.calls
+                .lock()
+                .unwrap()
+                .push((url.to_owned(), token.map(str::to_owned), body));
             Ok(json!({ "job_id": "job-1", "status": "queued" }))
         }
 
@@ -456,19 +485,16 @@ mod tests {
     }
 
     fn enabled_config() -> CopilotBridgeConfig {
-        CopilotBridgeConfig::new(
-            "https://bridge.example/api/",
-            vec!["owner/repo".into()],
-        )
-        .enable()
-        .with_bridge_token("bridge-secret")
+        CopilotBridgeConfig::new("https://bridge.example/api/", vec!["owner/repo".into()])
+            .enable()
+            .with_bridge_token("bridge-secret")
     }
 
     #[test]
     fn disabled_by_default_and_never_calls_transport() {
         let mock = Arc::new(MockTransport::default());
-        let bridge = CopilotBridge::with_transport(CopilotBridgeConfig::default(), mock.clone())
-            .unwrap();
+        let bridge =
+            CopilotBridge::with_transport(CopilotBridgeConfig::default(), mock.clone()).unwrap();
         assert!(!bridge.is_enabled());
         let result = bridge.assign_copilot_to_issue(
             "owner/repo",
@@ -521,7 +547,10 @@ mod tests {
             )
             .unwrap();
         let calls = mock.calls.lock().unwrap();
-        assert_eq!(calls[0].0, "https://bridge.example/api/v1/copilot/pull-requests");
+        assert_eq!(
+            calls[0].0,
+            "https://bridge.example/api/v1/copilot/pull-requests"
+        );
         assert_eq!(calls[0].2["base_ref"], "main");
         assert_eq!(calls[0].2["intent_metadata"]["intent_id"], "INT-9");
     }
@@ -535,21 +564,14 @@ mod tests {
             mock.calls.lock().unwrap()[0].0,
             "https://bridge.example/api/v1/copilot/repos/owner/repo/jobs/job%2F1"
         );
-        let denied = bridge.assign_copilot_to_issue(
-            "elsewhere/repo",
-            7,
-            None,
-            "fix",
-            json!({}),
-        );
+        let denied = bridge.assign_copilot_to_issue("elsewhere/repo", 7, None, "fix", json!({}));
         assert!(matches!(denied, Err(ApiError::InvalidInput(_))));
         assert_eq!(mock.calls.lock().unwrap().len(), 1);
     }
 
     #[test]
     fn enabled_config_requires_https_and_repository_allowlist() {
-        let no_allowlist =
-            CopilotBridgeConfig::new("https://bridge.example", vec![]).enable();
+        let no_allowlist = CopilotBridgeConfig::new("https://bridge.example", vec![]).enable();
         assert!(matches!(
             CopilotBridge::with_transport(no_allowlist, Arc::new(MockTransport::default())),
             Err(ApiError::InvalidInput(_))

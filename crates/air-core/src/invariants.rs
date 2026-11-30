@@ -5,8 +5,8 @@
 //! correctness, liveness, or absence of all panics. Compiler and test evidence
 //! must still be produced by the caller in an enforced sandbox.
 use sha2::{Digest, Sha256};
-use tree_sitter::{Node, Parser};
 use std::fmt;
+use tree_sitter::{Node, Parser};
 
 pub const MAX_CANDIDATE_BYTES: usize = 256 * 1024;
 
@@ -49,9 +49,15 @@ pub struct InvariantReport {
     findings: Vec<InvariantFinding>,
 }
 impl InvariantReport {
-    pub fn candidate_sha256(&self) -> &str { &self.candidate_sha256 }
-    pub fn findings(&self) -> &[InvariantFinding] { &self.findings }
-    pub fn is_clear(&self) -> bool { self.findings.is_empty() }
+    pub fn candidate_sha256(&self) -> &str {
+        &self.candidate_sha256
+    }
+    pub fn findings(&self) -> &[InvariantFinding] {
+        &self.findings
+    }
+    pub fn is_clear(&self) -> bool {
+        self.findings.is_empty()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -61,9 +67,15 @@ pub struct PromotionProof {
     verification: CandidateVerification,
 }
 impl PromotionProof {
-    pub fn candidate_sha256(&self) -> &str { &self.candidate_sha256 }
-    pub fn invariant_report(&self) -> &InvariantReport { &self.invariant_report }
-    pub fn verification(&self) -> CandidateVerification { self.verification }
+    pub fn candidate_sha256(&self) -> &str {
+        &self.candidate_sha256
+    }
+    pub fn invariant_report(&self) -> &InvariantReport {
+        &self.invariant_report
+    }
+    pub fn verification(&self) -> CandidateVerification {
+        self.verification
+    }
 }
 
 /// Adapter boundary for archive or rule stores. Implementations must accept
@@ -94,8 +106,14 @@ impl fmt::Display for GateError {
             Self::CandidateTooLarge => write!(f, "candidate exceeds {MAX_CANDIDATE_BYTES} bytes"),
             Self::ParserSetup(error) => write!(f, "Rust parser setup failed: {error}"),
             Self::ParseCancelled => f.write_str("Rust parser cancelled"),
-            Self::VerificationIncomplete => f.write_str("sandboxed compiler and unit-test evidence is required"),
-            Self::InvariantFindings(report) => write!(f, "candidate has {} blocking static invariant finding(s)", report.findings().len()),
+            Self::VerificationIncomplete => {
+                f.write_str("sandboxed compiler and unit-test evidence is required")
+            }
+            Self::InvariantFindings(report) => write!(
+                f,
+                "candidate has {} blocking static invariant finding(s)",
+                report.findings().len()
+            ),
         }
     }
 }
@@ -107,12 +125,17 @@ impl std::error::Error for GateError {}
 /// infer integer types or prove guarding conditions. The caller should replace
 /// them with checked/saturating operations or route the candidate for review.
 pub fn inspect_rust_candidate(source: &str) -> Result<InvariantReport, GateError> {
-    if source.len() > MAX_CANDIDATE_BYTES { return Err(GateError::CandidateTooLarge); }
+    if source.len() > MAX_CANDIDATE_BYTES {
+        return Err(GateError::CandidateTooLarge);
+    }
     let mut parser = Parser::new();
     let language = tree_sitter_rust::LANGUAGE;
-    parser.set_language(&language.into())
+    parser
+        .set_language(&language.into())
         .map_err(|error| GateError::ParserSetup(error.to_string()))?;
-    let tree = parser.parse(source.as_bytes(), None).ok_or(GateError::ParseCancelled)?;
+    let tree = parser
+        .parse(source.as_bytes(), None)
+        .ok_or(GateError::ParseCancelled)?;
     let mut findings = Vec::new();
     walk(tree.root_node(), source.as_bytes(), &mut findings);
     if source.contains("MutexGuard") && source.contains(".await") {
@@ -139,8 +162,12 @@ pub fn gate_candidate(
     verification: CandidateVerification,
 ) -> Result<PromotionProof, GateError> {
     let report = inspect_rust_candidate(source)?;
-    if !verification.complete() { return Err(GateError::VerificationIncomplete); }
-    if !report.is_clear() { return Err(GateError::InvariantFindings(report)); }
+    if !verification.complete() {
+        return Err(GateError::VerificationIncomplete);
+    }
+    if !report.is_clear() {
+        return Err(GateError::InvariantFindings(report));
+    }
     Ok(PromotionProof {
         candidate_sha256: report.candidate_sha256().to_owned(),
         invariant_report: report,
@@ -149,7 +176,8 @@ pub fn gate_candidate(
 }
 
 fn node_text<'a>(node: Node<'_>, source: &'a [u8]) -> &'a str {
-    source.get(node.byte_range())
+    source
+        .get(node.byte_range())
         .and_then(|bytes| std::str::from_utf8(bytes).ok())
         .unwrap_or("")
 }
@@ -170,7 +198,12 @@ fn add_finding(
 
 fn walk(node: Node<'_>, source: &[u8], findings: &mut Vec<InvariantFinding>) {
     if node.is_error() || node.is_missing() {
-        add_finding(findings, FindingKind::SyntaxError, node, "Rust syntax tree contains an error or missing token");
+        add_finding(
+            findings,
+            FindingKind::SyntaxError,
+            node,
+            "Rust syntax tree contains an error or missing token",
+        );
     }
     match node.kind() {
         "call_expression" => {
@@ -178,12 +211,27 @@ fn walk(node: Node<'_>, source: &[u8], findings: &mut Vec<InvariantFinding>) {
                 let name = node_text(function, source).trim();
                 let method = name.rsplit('.').next().unwrap_or(name);
                 if method == "unwrap" && name.contains('.') {
-                    add_finding(findings, FindingKind::UncheckedUnwrap, node, "unchecked unwrap may panic");
+                    add_finding(
+                        findings,
+                        FindingKind::UncheckedUnwrap,
+                        node,
+                        "unchecked unwrap may panic",
+                    );
                 } else if method == "expect" && name.contains('.') {
-                    add_finding(findings, FindingKind::UncheckedExpect, node, "expect may panic on an unhandled error");
+                    add_finding(
+                        findings,
+                        FindingKind::UncheckedExpect,
+                        node,
+                        "expect may panic on an unhandled error",
+                    );
                 }
                 if (method == "borrow" || method == "borrow_mut") && name.contains(".") {
-                    add_finding(findings, FindingKind::DynamicBorrowRisk, node, "RefCell dynamic borrow can panic when borrow rules are violated");
+                    add_finding(
+                        findings,
+                        FindingKind::DynamicBorrowRisk,
+                        node,
+                        "RefCell dynamic borrow can panic when borrow rules are violated",
+                    );
                 }
             }
         }
@@ -191,29 +239,86 @@ fn walk(node: Node<'_>, source: &[u8], findings: &mut Vec<InvariantFinding>) {
             let text = node_text(node, source);
             let macro_name = text.split('!').next().unwrap_or("").trim();
             let macro_tail = macro_name.rsplit("::").next().unwrap_or(macro_name);
-            if matches!(macro_tail, "panic" | "todo" | "unimplemented" | "unreachable" | "assert" | "assert_eq" | "assert_ne") {
-                add_finding(findings, FindingKind::PanicMacro, node, "macro can panic or terminate execution");
+            if matches!(
+                macro_tail,
+                "panic"
+                    | "todo"
+                    | "unimplemented"
+                    | "unreachable"
+                    | "assert"
+                    | "assert_eq"
+                    | "assert_ne"
+            ) {
+                add_finding(
+                    findings,
+                    FindingKind::PanicMacro,
+                    node,
+                    "macro can panic or terminate execution",
+                );
             }
         }
         "binary_expression" | "compound_assignment_expr" => {
-            let mut operator = node.child_by_field_name("operator").map(|child| node_text(child, source)).unwrap_or("");
+            let mut operator = node
+                .child_by_field_name("operator")
+                .map(|child| node_text(child, source))
+                .unwrap_or("");
             if operator.is_empty() {
                 for index in 0..node.child_count() {
                     if let Some(child) = node.child(index) {
                         let token = node_text(child, source).trim();
-                        if matches!(token, "+" | "-" | "*" | "/" | "%" | "<<" | ">>" | "+=" | "-=" | "*=" | "/=" | "%=" | "<<=" | ">>=") {
+                        if matches!(
+                            token,
+                            "+" | "-"
+                                | "*"
+                                | "/"
+                                | "%"
+                                | "<<"
+                                | ">>"
+                                | "+="
+                                | "-="
+                                | "*="
+                                | "/="
+                                | "%="
+                                | "<<="
+                                | ">>="
+                        ) {
                             operator = token;
                             break;
                         }
                     }
                 }
             }
-            if matches!(operator.trim(), "+" | "-" | "*" | "/" | "%" | "<<" | ">>" | "+=" | "-=" | "*=" | "/=" | "%=" | "<<=" | ">>=") {
-                add_finding(findings, FindingKind::UncheckedArithmetic, node, "raw arithmetic may overflow, divide by zero, or shift out of range");
+            if matches!(
+                operator.trim(),
+                "+" | "-"
+                    | "*"
+                    | "/"
+                    | "%"
+                    | "<<"
+                    | ">>"
+                    | "+="
+                    | "-="
+                    | "*="
+                    | "/="
+                    | "%="
+                    | "<<="
+                    | ">>="
+            ) {
+                add_finding(
+                    findings,
+                    FindingKind::UncheckedArithmetic,
+                    node,
+                    "raw arithmetic may overflow, divide by zero, or shift out of range",
+                );
             }
         }
         "unsafe_block" | "unsafe_expression" => {
-            add_finding(findings, FindingKind::UnsafeBlock, node, "unsafe code requires a separate human-reviewed safety contract");
+            add_finding(
+                findings,
+                FindingKind::UnsafeBlock,
+                node,
+                "unsafe code requires a separate human-reviewed safety contract",
+            );
         }
         _ => {}
     }
@@ -239,18 +344,34 @@ mod tests {
             }
         "#;
         let report = inspect_rust_candidate(source).unwrap();
-        let kinds: Vec<_> = report.findings().iter().map(|finding| finding.kind).collect();
+        let kinds: Vec<_> = report
+            .findings()
+            .iter()
+            .map(|finding| finding.kind)
+            .collect();
         assert!(kinds.contains(&FindingKind::UncheckedUnwrap));
         assert!(kinds.contains(&FindingKind::UncheckedExpect));
-        assert!(kinds.iter().filter(|kind| **kind == FindingKind::PanicMacro).count() >= 2);
+        assert!(
+            kinds
+                .iter()
+                .filter(|kind| **kind == FindingKind::PanicMacro)
+                .count()
+                >= 2
+        );
     }
 
     #[test]
     fn detects_raw_integer_boundaries_and_unsafe_sections() {
         let source = "pub fn add(a: u32, b: u32) -> u32 { unsafe { a + b } }";
         let report = inspect_rust_candidate(source).unwrap();
-        assert!(report.findings().iter().any(|finding| finding.kind == FindingKind::UncheckedArithmetic));
-        assert!(report.findings().iter().any(|finding| finding.kind == FindingKind::UnsafeBlock));
+        assert!(report
+            .findings()
+            .iter()
+            .any(|finding| finding.kind == FindingKind::UncheckedArithmetic));
+        assert!(report
+            .findings()
+            .iter()
+            .any(|finding| finding.kind == FindingKind::UnsafeBlock));
     }
 
     #[test]
@@ -278,25 +399,61 @@ mod tests {
             }
         "#;
         let report = inspect_rust_candidate(source).unwrap();
-        assert!(report.findings().iter().any(|finding| finding.kind == FindingKind::DynamicBorrowRisk));
-        assert!(report.findings().iter().any(|finding| finding.kind == FindingKind::GuardAcrossAwaitRisk));
+        assert!(report
+            .findings()
+            .iter()
+            .any(|finding| finding.kind == FindingKind::DynamicBorrowRisk));
+        assert!(report
+            .findings()
+            .iter()
+            .any(|finding| finding.kind == FindingKind::GuardAcrossAwaitRisk));
     }
 
     #[test]
     fn promotion_requires_both_tests_and_sandboxed_verification() {
         let safe = "pub fn add(a: u32, b: u32) -> Option<u32> { a.checked_add(b) }";
-        let good = CandidateVerification { compiler_passed: true, unit_tests_passed: true, sandbox_enforced: true };
+        let good = CandidateVerification {
+            compiler_passed: true,
+            unit_tests_passed: true,
+            sandbox_enforced: true,
+        };
         let proof = gate_candidate(safe, good).unwrap();
-        assert_eq!(proof.candidate_sha256(), inspect_rust_candidate(safe).unwrap().candidate_sha256());
-        assert!(gate_candidate(safe, CandidateVerification { sandbox_enforced: false, ..good }).is_err());
-        assert!(gate_candidate(safe, CandidateVerification { unit_tests_passed: false, ..good }).is_err());
-        assert!(matches!(gate_candidate("fn bad() { todo!() }", good), Err(GateError::InvariantFindings(_))));
+        assert_eq!(
+            proof.candidate_sha256(),
+            inspect_rust_candidate(safe).unwrap().candidate_sha256()
+        );
+        assert!(gate_candidate(
+            safe,
+            CandidateVerification {
+                sandbox_enforced: false,
+                ..good
+            }
+        )
+        .is_err());
+        assert!(gate_candidate(
+            safe,
+            CandidateVerification {
+                unit_tests_passed: false,
+                ..good
+            }
+        )
+        .is_err());
+        assert!(matches!(
+            gate_candidate("fn bad() { todo!() }", good),
+            Err(GateError::InvariantFindings(_))
+        ));
     }
 
     #[test]
     fn reports_malformed_source_and_bounds() {
         let report = inspect_rust_candidate("fn incomplete( {").unwrap();
-        assert!(report.findings().iter().any(|finding| finding.kind == FindingKind::SyntaxError));
-        assert!(matches!(inspect_rust_candidate(&" ".repeat(MAX_CANDIDATE_BYTES + 1)), Err(GateError::CandidateTooLarge)));
+        assert!(report
+            .findings()
+            .iter()
+            .any(|finding| finding.kind == FindingKind::SyntaxError));
+        assert!(matches!(
+            inspect_rust_candidate(&" ".repeat(MAX_CANDIDATE_BYTES + 1)),
+            Err(GateError::CandidateTooLarge)
+        ));
     }
 }

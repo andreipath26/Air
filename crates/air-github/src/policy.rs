@@ -1,7 +1,10 @@
 use std::collections::BTreeSet;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum MutationPolicy { Allow, ReadOnly }
+pub enum MutationPolicy {
+    Allow,
+    ReadOnly,
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
 pub enum Scope {
@@ -41,16 +44,37 @@ pub struct ScopeSnapshot {
 
 impl ScopeSnapshot {
     pub fn from_header(value: Option<&str>) -> Self {
-        let Some(value) = value else { return Self::default() };
-        let granted = value.split(',').map(str::trim).filter(|item| !item.is_empty()).map(str::to_owned).collect();
-        Self { known: true, granted }
+        let Some(value) = value else {
+            return Self::default();
+        };
+        let granted = value
+            .split(',')
+            .map(str::trim)
+            .filter(|item| !item.is_empty())
+            .map(str::to_owned)
+            .collect();
+        Self {
+            known: true,
+            granted,
+        }
     }
 
-    pub fn is_known(&self) -> bool { self.known }
-    pub fn allows(&self, scope: Scope) -> Option<bool> {
-        if !self.known { return None; }
-        Some(self.granted.contains(scope.classic_name()) || self.granted.contains("admin:org") && scope == Scope::ReadOrg)
+    pub fn is_known(&self) -> bool {
+        self.known
     }
-    pub fn available(&self, scope: Scope) -> bool { self.allows(scope) != Some(false) }
-    pub fn granted_names(&self) -> impl Iterator<Item = &str> { self.granted.iter().map(String::as_str) }
+    pub fn allows(&self, scope: Scope) -> Option<bool> {
+        if !self.known {
+            return None;
+        }
+        Some(
+            self.granted.contains(scope.classic_name())
+                || self.granted.contains("admin:org") && scope == Scope::ReadOrg,
+        )
+    }
+    pub fn available(&self, scope: Scope) -> bool {
+        self.allows(scope) != Some(false)
+    }
+    pub fn granted_names(&self) -> impl Iterator<Item = &str> {
+        self.granted.iter().map(String::as_str)
+    }
 }

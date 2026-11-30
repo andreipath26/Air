@@ -1,6 +1,6 @@
 //! Adapter that sends only a bounded rustc span to the configured AIR SLM backend.
-use air_core::compiler_repair::{TargetedRepairBackend, TargetedRepairRequest};
 use crate::runner::{CompletionBackend, GenerationOptions, ThinkingMode};
+use air_core::compiler_repair::{TargetedRepairBackend, TargetedRepairRequest};
 
 pub const MAX_REPAIR_SPAN_BYTES: usize = 8 * 1024;
 pub const MAX_REPAIR_DIAGNOSTIC_BYTES: usize = 4 * 1024;
@@ -10,7 +10,9 @@ pub struct SlmRepairAdapter<'a, B: CompletionBackend> {
     backend: &'a B,
 }
 impl<'a, B: CompletionBackend> SlmRepairAdapter<'a, B> {
-    pub fn new(backend: &'a B) -> Self { Self { backend } }
+    pub fn new(backend: &'a B) -> Self {
+        Self { backend }
+    }
 
     fn prompt(request: &TargetedRepairRequest) -> Result<String, String> {
         if request.code_span.is_empty() || request.code_span.len() > MAX_REPAIR_SPAN_BYTES {
@@ -37,7 +39,9 @@ impl<B: CompletionBackend> TargetedRepairBackend for SlmRepairAdapter<'_, B> {
     fn repair_span(&self, request: &TargetedRepairRequest) -> Result<String, Self::Error> {
         let prompt = Self::prompt(request)?;
         let options = GenerationOptions {
-            thinking: ThinkingMode::Budgeted { reasoning_tokens: 128 },
+            thinking: ThinkingMode::Budgeted {
+                reasoning_tokens: 128,
+            },
             max_new_tokens: 256,
             ..GenerationOptions::default()
         };
@@ -48,7 +52,8 @@ impl<B: CompletionBackend> TargetedRepairBackend for SlmRepairAdapter<'_, B> {
         }
         if output.contains("```")
             || ["Here is", "Here’s", "Sure,", "The fix is", "Explanation:"]
-                .iter().any(|prefix| output.starts_with(prefix))
+                .iter()
+                .any(|prefix| output.starts_with(prefix))
         {
             return Err("targeted SLM repair must contain code only".into());
         }

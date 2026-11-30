@@ -33,11 +33,17 @@ fn main() {
         }
     }
 
-    measure("hdc_hamming_10000", 100_000, || hamming_distance(&vector, &other));
+    measure("hdc_hamming_10000", 100_000, || {
+        hamming_distance(&vector, &other)
+    });
     measure("hdc_permute", 1_000, || vector.permute(137));
-    measure("hdc_bundle_16", 100, || HyperVector::bundle(black_box(&batch)));
+    measure("hdc_bundle_16", 100, || {
+        HyperVector::bundle(black_box(&batch))
+    });
     measure("ternary_score_8_outputs", 500, || router.score(&vector));
-    measure("batch_score_sequential_16", 50, || router.score_batch(&batch));
+    measure("batch_score_sequential_16", 50, || {
+        router.score_batch(&batch)
+    });
     measure("batch_score_parallel_16_workers_4", 50, || {
         router.score_batch_parallel(&batch, 4).expect("workers")
     });

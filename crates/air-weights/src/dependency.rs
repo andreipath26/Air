@@ -35,7 +35,11 @@ impl DependencyEdge {
         to: impl Into<String>,
         kind: DependencyEdgeKind,
     ) -> Result<Self, &'static str> {
-        let edge = Self { from: from.into(), to: to.into(), kind };
+        let edge = Self {
+            from: from.into(),
+            to: to.into(),
+            kind,
+        };
         edge.validate()?;
         Ok(edge)
     }
@@ -111,18 +115,20 @@ impl DependencyGraph {
 
 /// Store the graph as an optional, versioned AIRW payload section.
 /// The container header and AIRW v1 compatibility remain unchanged.
-pub fn add_to_archive(builder: &mut crate::ArchiveBuilder, graph: &DependencyGraph)
-    -> Result<(), crate::ArchiveError>
-{
-    let bytes = graph.to_section_bytes()
+pub fn add_to_archive(
+    builder: &mut crate::ArchiveBuilder,
+    graph: &DependencyGraph,
+) -> Result<(), crate::ArchiveError> {
+    let bytes = graph
+        .to_section_bytes()
         .map_err(|_| crate::ArchiveError::Invalid("dependency graph"))?;
     builder.add_section(DEPENDENCY_GRAPH_SECTION, DEPENDENCY_GRAPH_KIND, &bytes)
 }
 
 /// Read a graph section on demand. Legacy AIRW v1 archives return None.
-pub fn read_from_archive(reader: &crate::ArchiveReader)
-    -> Result<Option<DependencyGraph>, crate::ArchiveError>
-{
+pub fn read_from_archive(
+    reader: &crate::ArchiveReader,
+) -> Result<Option<DependencyGraph>, crate::ArchiveError> {
     let Some(bytes) = reader.section(DEPENDENCY_GRAPH_SECTION) else {
         return Ok(None);
     };
@@ -143,19 +149,30 @@ mod tests {
 
     #[test]
     fn graph_sorts_and_deduplicates_edges() {
-        let b = DependencyEdge::new("src/b.rs::b", "src/a.rs::a", DependencyEdgeKind::Calls).unwrap();
-        let a = DependencyEdge::new("src/a.rs::a", "src/b.rs::b", DependencyEdgeKind::Calls).unwrap();
+        let b =
+            DependencyEdge::new("src/b.rs::b", "src/a.rs::a", DependencyEdgeKind::Calls).unwrap();
+        let a =
+            DependencyEdge::new("src/a.rs::a", "src/b.rs::b", DependencyEdgeKind::Calls).unwrap();
         let graph = DependencyGraph::new(vec![b.clone(), a.clone(), b]).unwrap();
-        assert_eq!(graph.edges(), &[a, DependencyEdge::new(
-            "src/b.rs::b", "src/a.rs::a", DependencyEdgeKind::Calls
-        ).unwrap()]);
+        assert_eq!(
+            graph.edges(),
+            &[
+                a,
+                DependencyEdge::new("src/b.rs::b", "src/a.rs::a", DependencyEdgeKind::Calls)
+                    .unwrap()
+            ]
+        );
     }
 
     #[test]
     fn graph_section_round_trips_and_rejects_bad_ids() {
-        let graph = DependencyGraph::new(vec![
-            DependencyEdge::new("src/lib.rs::Item", "core::fmt::Display", DependencyEdgeKind::StructTraitImpl).unwrap(),
-        ]).unwrap();
+        let graph = DependencyGraph::new(vec![DependencyEdge::new(
+            "src/lib.rs::Item",
+            "core::fmt::Display",
+            DependencyEdgeKind::StructTraitImpl,
+        )
+        .unwrap()])
+        .unwrap();
         let bytes = graph.to_section_bytes().unwrap();
         assert_eq!(DependencyGraph::from_section_bytes(&bytes).unwrap(), graph);
         assert!(DependencyEdge::new("bad id", "good", DependencyEdgeKind::Calls).is_err());
@@ -163,9 +180,13 @@ mod tests {
 
     #[test]
     fn optional_airw_section_round_trips_and_preserves_legacy_archives() {
-        let graph = DependencyGraph::new(vec![
-            DependencyEdge::new("src/a.rs::a", "src/b.rs::b", DependencyEdgeKind::Calls).unwrap(),
-        ]).unwrap();
+        let graph = DependencyGraph::new(vec![DependencyEdge::new(
+            "src/a.rs::a",
+            "src/b.rs::b",
+            DependencyEdgeKind::Calls,
+        )
+        .unwrap()])
+        .unwrap();
         let mut builder = crate::ArchiveBuilder::new("graph-demo");
         builder.add_language("rust").unwrap();
         add_to_archive(&mut builder, &graph).unwrap();

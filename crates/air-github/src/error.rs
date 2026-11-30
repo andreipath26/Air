@@ -28,9 +28,13 @@ impl fmt::Display for ApiError {
             Self::Unsupported(message) => write!(f, "GitHub operation is unsupported: {message}"),
             Self::ReadOnly => write!(f, "GitHub client is configured read-only"),
             Self::Policy(message) => write!(f, "GitHub mutation rejected by AIR policy: {message}"),
-            Self::MissingScope(scope) => write!(f, "GitHub token does not expose required scope: {scope}"),
+            Self::MissingScope(scope) => {
+                write!(f, "GitHub token does not expose required scope: {scope}")
+            }
             Self::Transport(error) => write!(f, "GitHub transport failed: {error}"),
-            Self::Api { status, message } => write!(f, "GitHub API returned HTTP {status}: {message}"),
+            Self::Api { status, message } => {
+                write!(f, "GitHub API returned HTTP {status}: {message}")
+            }
             Self::GraphQl(message) => write!(f, "GitHub GraphQL returned errors: {message}"),
             Self::Decode(error) => write!(f, "GitHub response could not be decoded: {error}"),
             Self::GhCli(message) => write!(f, "could not obtain token from gh: {message}"),
@@ -42,16 +46,24 @@ impl fmt::Display for ApiError {
 
 impl std::error::Error for ApiError {}
 impl From<reqwest::Error> for ApiError {
-    fn from(value: reqwest::Error) -> Self { Self::Transport(value) }
+    fn from(value: reqwest::Error) -> Self {
+        Self::Transport(value)
+    }
 }
 impl From<serde_json::Error> for ApiError {
-    fn from(value: serde_json::Error) -> Self { Self::Decode(value) }
+    fn from(value: serde_json::Error) -> Self {
+        Self::Decode(value)
+    }
 }
 impl From<&str> for ApiError {
-    fn from(value: &str) -> Self { Self::InvalidInput(value.to_owned()) }
+    fn from(value: &str) -> Self {
+        Self::InvalidInput(value.to_owned())
+    }
 }
 impl From<String> for ApiError {
-    fn from(value: String) -> Self { Self::InvalidInput(value) }
+    fn from(value: String) -> Self {
+        Self::InvalidInput(value)
+    }
 }
 
 pub type Result<T> = std::result::Result<T, ApiError>;

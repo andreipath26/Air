@@ -326,7 +326,9 @@ impl GitHubClient {
             mutation,
             json!({ "input": { "discussionId": discussion_id, "body": body } }),
         )?;
-        Ok(response.add_discussion_comment.map(|payload| payload.comment))
+        Ok(response
+            .add_discussion_comment
+            .map(|payload| payload.comment))
     }
 
     pub fn mark_discussion_answer(&self, comment_id: &str) -> Result<Option<Discussion>> {
@@ -335,11 +337,11 @@ impl GitHubClient {
             discussion { id number title body url createdAt updatedAt answer { id body url createdAt updatedAt } }
           }
         }"#;
-        let response: DiscussionMutationData = self.graphql(
-            mutation,
-            json!({ "input": { "id": comment_id } }),
-        )?;
-        Ok(response.mark_discussion_comment_as_answer.map(|payload| payload.discussion))
+        let response: DiscussionMutationData =
+            self.graphql(mutation, json!({ "input": { "id": comment_id } }))?;
+        Ok(response
+            .mark_discussion_comment_as_answer
+            .map(|payload| payload.discussion))
     }
 
     pub fn unmark_discussion_answer(&self, comment_id: &str) -> Result<Option<Discussion>> {
@@ -348,11 +350,11 @@ impl GitHubClient {
             discussion { id number title body url createdAt updatedAt answer { id body url createdAt updatedAt } }
           }
         }"#;
-        let response: DiscussionMutationData = self.graphql(
-            mutation,
-            json!({ "input": { "id": comment_id } }),
-        )?;
-        Ok(response.unmark_discussion_comment_as_answer.map(|payload| payload.discussion))
+        let response: DiscussionMutationData =
+            self.graphql(mutation, json!({ "input": { "id": comment_id } }))?;
+        Ok(response
+            .unmark_discussion_comment_as_answer
+            .map(|payload| payload.discussion))
     }
 
     pub fn create_gist(&self, gist: &NewGist) -> Result<Gist> {
@@ -368,11 +370,7 @@ impl GitHubClient {
             Some(user) => format!("/users/{}/gists", segment(user)),
             None => "/gists".to_owned(),
         };
-        self.rest(
-            Method::GET,
-            &with_pagination(&path, page, per_page),
-            None,
-        )
+        self.rest(Method::GET, &with_pagination(&path, page, per_page), None)
     }
 
     pub fn edit_gist(&self, gist_id: &str, edit: &EditGist) -> Result<Gist> {
@@ -399,13 +397,14 @@ impl GitHubClient {
         )
     }
 
-    pub fn gist_comments(&self, gist_id: &str, page: u32, per_page: u8) -> Result<Vec<GistComment>> {
+    pub fn gist_comments(
+        &self,
+        gist_id: &str,
+        page: u32,
+        per_page: u8,
+    ) -> Result<Vec<GistComment>> {
         let path = format!("/gists/{}/comments", segment(gist_id));
-        self.rest(
-            Method::GET,
-            &with_pagination(&path, page, per_page),
-            None,
-        )
+        self.rest(Method::GET, &with_pagination(&path, page, per_page), None)
     }
 
     pub fn create_gist_comment(&self, gist_id: &str, body: &str) -> Result<GistComment> {
@@ -437,13 +436,10 @@ impl GitHubClient {
         )
     }
 
-
     pub fn notifications(&self, all: bool, participating: bool) -> Result<Vec<Notification>> {
         let path = format!(
             "/notifications?all={}&participating={}&per_page={}",
-            all,
-            participating,
-            API_PAGE_SIZE
+            all, participating, API_PAGE_SIZE
         );
         self.rest(Method::GET, &path, None)
     }
@@ -498,11 +494,7 @@ impl GitHubClient {
     }
 
     pub fn user(&self, username: &str) -> Result<GitHubUser> {
-        self.rest(
-            Method::GET,
-            &format!("/users/{}", segment(username)),
-            None,
-        )
+        self.rest(Method::GET, &format!("/users/{}", segment(username)), None)
     }
 
     pub fn current_user_ssh_keys(&self) -> Result<Vec<Value>> {
@@ -522,11 +514,7 @@ impl GitHubClient {
     }
 
     pub fn organization(&self, org: &str) -> Result<Organization> {
-        self.rest(
-            Method::GET,
-            &format!("/orgs/{}", segment(org)),
-            None,
-        )
+        self.rest(Method::GET, &format!("/orgs/{}", segment(org)), None)
     }
 
     pub fn organization_membership(&self, org: &str) -> Result<Value> {
@@ -555,7 +543,11 @@ impl GitHubClient {
         self.rest(
             Method::GET,
             &with_pagination(
-                &format!("/orgs/{}/teams/{}/members", segment(org), segment(team_slug)),
+                &format!(
+                    "/orgs/{}/teams/{}/members",
+                    segment(org),
+                    segment(team_slug)
+                ),
                 page,
                 per_page,
             ),
@@ -591,11 +583,7 @@ impl GitHubClient {
             Some(user) => format!("/users/{}/starred", segment(user)),
             None => "/user/starred".to_owned(),
         };
-        self.rest(
-            Method::GET,
-            &with_pagination(&path, page, per_page),
-            None,
-        )
+        self.rest(Method::GET, &with_pagination(&path, page, per_page), None)
     }
 
     pub fn repository_stargazers(
@@ -616,7 +604,12 @@ impl GitHubClient {
         )
     }
 
-    pub fn user_public_events(&self, username: &str, page: u32, per_page: u8) -> Result<Vec<Value>> {
+    pub fn user_public_events(
+        &self,
+        username: &str,
+        page: u32,
+        per_page: u8,
+    ) -> Result<Vec<Value>> {
         self.rest(
             Method::GET,
             &with_pagination(
@@ -663,7 +656,10 @@ mod tests {
 
     #[test]
     fn pagination_is_bounded_and_page_is_positive() {
-        assert_eq!(with_pagination("/gists", 0, 255), "/gists?page=1&per_page=100");
+        assert_eq!(
+            with_pagination("/gists", 0, 255),
+            "/gists?page=1&per_page=100"
+        );
         assert_eq!(with_pagination("/gists", 3, 0), "/gists?page=3&per_page=1");
     }
 
@@ -695,10 +691,22 @@ mod tests {
         let gist = NewGist {
             description: "example".into(),
             public: false,
-            files: [("a.txt".into(), NewGistFile { content: "a".into() }),
-                ("b.rs".into(), NewGistFile { content: "b".into() })]
-                .into_iter()
-                .collect(),
+            files: [
+                (
+                    "a.txt".into(),
+                    NewGistFile {
+                        content: "a".into(),
+                    },
+                ),
+                (
+                    "b.rs".into(),
+                    NewGistFile {
+                        content: "b".into(),
+                    },
+                ),
+            ]
+            .into_iter()
+            .collect(),
         };
         let value = serde_json::to_value(gist).unwrap();
         assert_eq!(value["public"], false);

@@ -120,10 +120,16 @@ struct PreparedSecurity {
 fn prepare_scratch(path: &Path) -> io::Result<PathBuf> {
     match std::fs::symlink_metadata(path) {
         Ok(metadata) if metadata.file_type().is_symlink() => {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, "scratch directory cannot be a symlink"));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "scratch directory cannot be a symlink",
+            ));
         }
         Ok(metadata) if !metadata.is_dir() => {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, "scratch path is not a directory"));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "scratch path is not a directory",
+            ));
         }
         Ok(_) => {}
         Err(error) if error.kind() == io::ErrorKind::NotFound => std::fs::create_dir_all(path)?,
@@ -136,7 +142,10 @@ fn prepare_scratch(path: &Path) -> io::Result<PathBuf> {
         let metadata = std::fs::metadata(&canonical)?;
         let effective_uid = unsafe { libc::geteuid() };
         if metadata.uid() != effective_uid {
-            return Err(io::Error::new(io::ErrorKind::PermissionDenied, "scratch directory must be owned by the current user"));
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "scratch directory must be owned by the current user",
+            ));
         }
         std::fs::set_permissions(&canonical, std::fs::Permissions::from_mode(0o700))?;
     }
@@ -148,8 +157,13 @@ fn canonical_readonly_paths(paths: &[PathBuf]) -> io::Result<Vec<PathBuf>> {
     for path in paths {
         match std::fs::canonicalize(path) {
             Ok(canonical) if !canonical.is_dir() => {
-                return Err(io::Error::new(io::ErrorKind::InvalidInput,
-                    format!("sandbox read-only rule requires a directory: {}", canonical.display())));
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    format!(
+                        "sandbox read-only rule requires a directory: {}",
+                        canonical.display()
+                    ),
+                ));
             }
             Ok(canonical) if !result.contains(&canonical) => result.push(canonical),
             Ok(_) => {}
@@ -232,22 +246,36 @@ fn prepare_security(config: &SandboxConfig) -> io::Result<(PreparedSecurity, Enf
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "scratch path contains NUL"))?;
     let readonly = readonly_paths
         .iter()
-        .map(|path| CString::new(path.as_os_str().as_bytes())
-            .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "read-only path contains NUL")))
+        .map(|path| {
+            CString::new(path.as_os_str().as_bytes()).map_err(|_| {
+                io::Error::new(io::ErrorKind::InvalidInput, "read-only path contains NUL")
+            })
+        })
         .collect::<io::Result<Vec<_>>>()?;
 
     let abi = probe_landlock_abi();
     if abi.is_none() && config.landlock_mode == LandlockMode::Required {
-        return Err(io::Error::new(io::ErrorKind::Unsupported, "Landlock is unavailable on this kernel"));
+        return Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "Landlock is unavailable on this kernel",
+        ));
     }
     let seccomp = build_seccomp_filter(
         config.allow_vfork_for_toolchain,
         config.allow_fork_for_toolchain,
     );
     let report = EnforcementReport {
-        landlock: if abi.is_some() { Enforcement::Enforced } else { Enforcement::Unavailable },
+        landlock: if abi.is_some() {
+            Enforcement::Enforced
+        } else {
+            Enforcement::Unavailable
+        },
         landlock_abi: abi,
-        seccomp: if seccomp.is_empty() { Enforcement::UnsupportedPlatform } else { Enforcement::Enforced },
+        seccomp: if seccomp.is_empty() {
+            Enforcement::UnsupportedPlatform
+        } else {
+            Enforcement::Enforced
+        },
         resource_limits: Enforcement::Enforced,
     };
     let prepared = PreparedSecurity {
@@ -255,7 +283,11 @@ fn prepare_security(config: &SandboxConfig) -> io::Result<(PreparedSecurity, Enf
         readonly,
         handled_access: landlock_access(abi.unwrap_or(1)),
         landlock_enabled: abi.is_some(),
-        rlimits: (config.cpu_seconds, config.address_space_bytes, config.file_size_bytes),
+        rlimits: (
+            config.cpu_seconds,
+            config.address_space_bytes,
+            config.file_size_bytes,
+        ),
         seccomp,
     };
     Ok((prepared, report))
@@ -265,7 +297,10 @@ fn prepare_security(config: &SandboxConfig) -> io::Result<(PreparedSecurity, Enf
 fn prepare_security(config: &SandboxConfig) -> io::Result<(PreparedSecurity, EnforcementReport)> {
     let _ = prepare_scratch(&config.scratch_dir)?;
     if config.landlock_mode == LandlockMode::Required {
-        return Err(io::Error::new(io::ErrorKind::Unsupported, "Landlock is Linux-only"));
+        return Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "Landlock is Linux-only",
+        ));
     }
     Ok((
         PreparedSecurity {
@@ -273,14 +308,22 @@ fn prepare_security(config: &SandboxConfig) -> io::Result<(PreparedSecurity, Enf
             readonly: Vec::new(),
             handled_access: 0,
             landlock_enabled: false,
-            rlimits: (config.cpu_seconds, config.address_space_bytes, config.file_size_bytes),
+            rlimits: (
+                config.cpu_seconds,
+                config.address_space_bytes,
+                config.file_size_bytes,
+            ),
             seccomp: Vec::new(),
         },
         EnforcementReport {
             landlock: Enforcement::UnsupportedPlatform,
             landlock_abi: None,
             seccomp: Enforcement::UnsupportedPlatform,
-            resource_limits: if cfg!(unix) { Enforcement::Enforced } else { Enforcement::UnsupportedPlatform },
+            resource_limits: if cfg!(unix) {
+                Enforcement::Enforced
+            } else {
+                Enforcement::UnsupportedPlatform
+            },
         },
     ))
 }
@@ -316,7 +359,11 @@ unsafe fn add_landlock_path_rule(
         &attr as *const PathBeneathAttr,
         0u32,
     );
-    let saved_error = if result < 0 { Some(io::Error::last_os_error()) } else { None };
+    let saved_error = if result < 0 {
+        Some(io::Error::last_os_error())
+    } else {
+        None
+    };
     libc::close(path_fd);
     match saved_error {
         Some(error) => Err(error),
@@ -335,7 +382,9 @@ unsafe fn apply_landlock(security: &PreparedSecurity) -> io::Result<()> {
     const EXECUTE: u64 = 1 << 0;
     const READ_FILE: u64 = 1 << 2;
     const READ_DIR: u64 = 1 << 3;
-    let attr = RulesetAttr { handled_access_fs: security.handled_access };
+    let attr = RulesetAttr {
+        handled_access_fs: security.handled_access,
+    };
     let ruleset_fd = libc::syscall(
         SYS_LANDLOCK_CREATE_RULESET,
         &attr as *const RulesetAttr,
@@ -362,7 +411,11 @@ unsafe fn apply_landlock(security: &PreparedSecurity) -> io::Result<()> {
         return Err(error);
     }
     let result = libc::syscall(SYS_LANDLOCK_RESTRICT_SELF, ruleset_fd, 0u32);
-    let saved_error = if result < 0 { Some(io::Error::last_os_error()) } else { None };
+    let saved_error = if result < 0 {
+        Some(io::Error::last_os_error())
+    } else {
+        None
+    };
     libc::close(ruleset_fd);
     match saved_error {
         Some(error) => Err(error),
@@ -392,12 +445,12 @@ fn build_seccomp_filter(allow_vfork: bool, allow_fork: bool) -> Vec<libc::sock_f
     const OFF_ARG1: u32 = 24;
     const OFF_ARG2: u32 = 32;
     const THREAD_FLAGS: u32 = 0x0001_0900; // CLONE_VM | CLONE_SIGHAND | CLONE_THREAD
-    // glibc posix_spawn's vfork-style clone. Match the complete flags word,
-    // including SIGCHLD, so this cannot be widened by extra clone capabilities.
+                                           // glibc posix_spawn's vfork-style clone. Match the complete flags word,
+                                           // including SIGCHLD, so this cannot be widened by extra clone capabilities.
     const POSIX_SPAWN_FLAGS: u32 = 0x0000_4111; // CLONE_VM | CLONE_VFORK | SIGCHLD
     const CLONE_FORK_FLAGS: u32 = 0x0000_0011; // SIGCHLD, allowed only in trusted compiler mode
     const CLONE_FORK_THREAD_FLAGS: u32 = 0x0120_0011; // SIGCHLD | CHILD_SETTID | CHILD_CLEARTID
-    // glibc may set this to return the child PID without widening process semantics.
+                                                      // glibc may set this to return the child PID without widening process semantics.
     const POSIX_SPAWN_PARENT_TID_FLAGS: u32 = POSIX_SPAWN_FLAGS | 0x0010_0000;
     // Rust/glibc pthread flags. Reject all bits outside this mask, especially
     // namespace, parent, vfork and pidfd flags.
@@ -428,16 +481,31 @@ fn build_seccomp_filter(allow_vfork: bool, allow_fork: bool) -> Vec<libc::sock_f
         // Report clone3 as unavailable so libc can fall back to clone(2), where
         // the exact posix_spawn flag word is checked below.
         code.push(jump_eq(libc::SYS_clone3 as u32, 0, 1));
-        code.push(ins(BPF_RET | BPF_K, 0, 0, SECCOMP_RET_ERRNO | libc::ENOSYS as u32));
+        code.push(ins(
+            BPF_RET | BPF_K,
+            0,
+            0,
+            SECCOMP_RET_ERRNO | libc::ENOSYS as u32,
+        ));
         // fork/vfork are denied for untrusted programs. Trusted rustc/linker
         // mode may use them for process launching; descendants inherit this filter.
         if !allow_fork {
             code.push(jump_eq(libc::SYS_fork as u32, 0, 1));
-            code.push(ins(BPF_RET | BPF_K, 0, 0, SECCOMP_RET_ERRNO | libc::EPERM as u32));
+            code.push(ins(
+                BPF_RET | BPF_K,
+                0,
+                0,
+                SECCOMP_RET_ERRNO | libc::EPERM as u32,
+            ));
         }
         if !allow_vfork {
             code.push(jump_eq(libc::SYS_vfork as u32, 0, 1));
-            code.push(ins(BPF_RET | BPF_K, 0, 0, SECCOMP_RET_ERRNO | libc::EPERM as u32));
+            code.push(ins(
+                BPF_RET | BPF_K,
+                0,
+                0,
+                SECCOMP_RET_ERRNO | libc::EPERM as u32,
+            ));
         }
         // Rust's trusted compiler process launch uses AF_UNIX/SOCK_SEQPACKET for
         // its CLOEXEC exec-error channel. Keep this exact local channel and protocol.
@@ -446,7 +514,11 @@ fn build_seccomp_filter(allow_vfork: bool, allow_fork: bool) -> Vec<libc::sock_f
         const SOCK_CLOEXEC: u32 = 0x0008_0000;
         const SOCK_NONBLOCK: u32 = 0x0000_0800;
         let socketpair_deny = SECCOMP_RET_ERRNO
-            | if allow_fork && allow_vfork { libc::E2BIG as u32 } else { libc::EPERM as u32 };
+            | if allow_fork && allow_vfork {
+                libc::E2BIG as u32
+            } else {
+                libc::EPERM as u32
+            };
         let socketpair_jump = code.len();
         code.push(jump_eq(libc::SYS_socketpair as u32, 0, 0));
         if allow_fork && allow_vfork {
@@ -454,11 +526,21 @@ fn build_seccomp_filter(allow_vfork: bool, allow_fork: bool) -> Vec<libc::sock_f
             code.push(jump_eq(AF_UNIX, 1, 0));
             code.push(ins(BPF_RET | BPF_K, 0, 0, socketpair_deny));
             code.push(ins(BPF_LD | BPF_W | BPF_ABS, 0, 0, OFF_ARG1));
-            code.push(ins(BPF_ALU | BPF_AND | BPF_K, 0, 0, !(SOCK_CLOEXEC | SOCK_NONBLOCK)));
+            code.push(ins(
+                BPF_ALU | BPF_AND | BPF_K,
+                0,
+                0,
+                !(SOCK_CLOEXEC | SOCK_NONBLOCK),
+            ));
             code.push(jump_eq(SOCK_SEQPACKET, 1, 0));
             code.push(ins(BPF_RET | BPF_K, 0, 0, socketpair_deny));
             code.push(ins(BPF_LD | BPF_W | BPF_ABS, 0, 0, OFF_ARG1));
-            code.push(ins(BPF_ALU | BPF_AND | BPF_K, 0, 0, !(SOCK_SEQPACKET | SOCK_CLOEXEC | SOCK_NONBLOCK)));
+            code.push(ins(
+                BPF_ALU | BPF_AND | BPF_K,
+                0,
+                0,
+                !(SOCK_SEQPACKET | SOCK_CLOEXEC | SOCK_NONBLOCK),
+            ));
             code.push(jump_eq(0, 1, 0));
             code.push(ins(BPF_RET | BPF_K, 0, 0, socketpair_deny));
             code.push(ins(BPF_LD | BPF_W | BPF_ABS, 0, 0, OFF_ARG2));
@@ -511,12 +593,20 @@ fn build_seccomp_filter(allow_vfork: bool, allow_fork: bool) -> Vec<libc::sock_f
         for syscall_nr in denied {
             if allow_fork
                 && allow_vfork
-                && (*syscall_nr == libc::SYS_sendto || *syscall_nr == libc::SYS_recvfrom || *syscall_nr == libc::SYS_sendmsg || *syscall_nr == libc::SYS_recvmsg)
+                && (*syscall_nr == libc::SYS_sendto
+                    || *syscall_nr == libc::SYS_recvfrom
+                    || *syscall_nr == libc::SYS_sendmsg
+                    || *syscall_nr == libc::SYS_recvmsg)
             {
                 continue;
             }
             code.push(jump_eq(*syscall_nr as u32, 0, 1));
-            code.push(ins(BPF_RET | BPF_K, 0, 0, SECCOMP_RET_ERRNO | libc::EPERM as u32));
+            code.push(ins(
+                BPF_RET | BPF_K,
+                0,
+                0,
+                SECCOMP_RET_ERRNO | libc::EPERM as u32,
+            ));
         }
         // Permit only the exact vfork-style clone used by posix_spawn, plus
         // supported thread-only clones. fork and clone3 remain denied; raw
@@ -580,13 +670,19 @@ unsafe fn close_inherited_fds() -> io::Result<()> {
         return Ok(());
     }
     let error = io::Error::last_os_error();
-    if !matches!(error.raw_os_error(), Some(libc::ENOSYS) | Some(libc::EINVAL)) {
+    if !matches!(
+        error.raw_os_error(),
+        Some(libc::ENOSYS) | Some(libc::EINVAL)
+    ) {
         return Err(error);
     }
 
     // Older kernels have no close_range syscall. Close descriptors one by one;
     // this path is only used on those older kernels and preserves stdin/out/err.
-    let mut limit = libc::rlimit { rlim_cur: 65_536, rlim_max: 65_536 };
+    let mut limit = libc::rlimit {
+        rlim_cur: 65_536,
+        rlim_max: 65_536,
+    };
     if libc::getrlimit(libc::RLIMIT_NOFILE, &mut limit) != 0 {
         return Err(io::Error::last_os_error());
     }
@@ -618,7 +714,8 @@ unsafe fn install_seccomp(filter: &[libc::sock_filter]) -> io::Result<()> {
         &mut program as *mut libc::sock_fprog as libc::c_ulong,
         0,
         0,
-    ) != 0 {
+    ) != 0
+    {
         return Err(io::Error::last_os_error());
     }
     Ok(())
@@ -657,7 +754,10 @@ pub fn run_sandboxed_with_env(
     config: &SandboxConfig,
 ) -> io::Result<SandboxOutput> {
     if config.cpu_seconds == 0 || config.address_space_bytes == 0 || config.file_size_bytes == 0 {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "sandbox limits must be non-zero"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "sandbox limits must be non-zero",
+        ));
     }
     let (security, enforcement) = prepare_security(config)?;
     let mut command = Command::new(program);
@@ -696,7 +796,8 @@ pub fn run_sandboxed_with_env(
                         return Err(io::Error::last_os_error());
                     }
                 }
-                if libc::prctl(38, 1, 0, 0, 0) != 0 { // PR_SET_NO_NEW_PRIVS
+                if libc::prctl(38, 1, 0, 0, 0) != 0 {
+                    // PR_SET_NO_NEW_PRIVS
                     return Err(io::Error::last_os_error());
                 }
                 if do_landlock {
@@ -794,7 +895,11 @@ mod tests {
     }
 
     fn args_with_script(script: &str, args: &[OsString]) -> Vec<OsString> {
-        let mut result = vec![OsString::from("-c"), OsString::from(script), OsString::from("sandbox-test")];
+        let mut result = vec![
+            OsString::from("-c"),
+            OsString::from(script),
+            OsString::from("sandbox-test"),
+        ];
         result.extend_from_slice(args);
         result
     }
@@ -809,16 +914,21 @@ mod tests {
             "/bin/sh",
             &args_with_script("printf ok > \"$1\"", &[scratch_file.clone().into()]),
             &config,
-        ).unwrap();
+        )
+        .unwrap();
         assert!(inside.status.success());
         assert_eq!(std::fs::read(&scratch_file).unwrap(), b"ok");
         let outside = run_sandboxed(
             "/bin/sh",
             &args_with_script("printf no > \"$1\"", &[outside_file.clone().into()]),
             &config,
-        ).unwrap();
+        )
+        .unwrap();
         if outside.enforcement.landlock == Enforcement::Enforced {
-            assert!(!outside_file.exists(), "Landlock allowed a write outside scratch");
+            assert!(
+                !outside_file.exists(),
+                "Landlock allowed a write outside scratch"
+            );
         } else {
             // Old kernels still apply the remaining restrictions and report fallback.
             assert_eq!(outside.enforcement.landlock, Enforcement::Unavailable);
@@ -837,7 +947,8 @@ mod tests {
             "/bin/sh",
             &args_with_script("while :; do :; done", &[]),
             &config,
-        ).unwrap();
+        )
+        .unwrap();
         assert!(!output.status.success());
         assert!(started.elapsed() < Duration::from_secs(8));
         let _ = std::fs::remove_dir_all(root);
@@ -860,7 +971,10 @@ mod tests {
             OsString::from(script),
         ];
         let output = run_sandboxed("/usr/bin/python3", &args, &config).unwrap();
-        assert!(!output.status.success(), "child retained an inherited socket descriptor");
+        assert!(
+            !output.status.success(),
+            "child retained an inherited socket descriptor"
+        );
         drop(inherited);
         let mut received = [0u8; 1];
         assert_eq!(receiver.read(&mut received).unwrap_or(0), 0);
@@ -876,7 +990,9 @@ mod tests {
         assert_eq!((THREAD_FLAGS | 0x0020_0000) & !ALLOWED_THREAD_FLAGS, 0);
         assert_ne!((THREAD_FLAGS | 0x1000_0000) & !ALLOWED_THREAD_FLAGS, 0); // CLONE_NEWUSER
 
-        if !Path::new("/usr/bin/python3").exists() { return; }
+        if !Path::new("/usr/bin/python3").exists() {
+            return;
+        }
         let root = root();
         let config = shell_config(&root);
         let args = [
@@ -885,7 +1001,11 @@ mod tests {
             OsString::from("import threading; t=threading.Thread(target=lambda: None); t.start(); t.join(); print('thread-ok')"),
         ];
         let output = run_sandboxed("/usr/bin/python3", &args, &config).unwrap();
-        assert!(output.status.success(), "pthread clone fallback failed: {}", String::from_utf8_lossy(&output.stdout));
+        assert!(
+            output.status.success(),
+            "pthread clone fallback failed: {}",
+            String::from_utf8_lossy(&output.stdout)
+        );
         assert!(String::from_utf8_lossy(&output.stdout).contains("thread-ok"));
         assert_eq!(output.enforcement.seccomp, Enforcement::Enforced);
         let _ = std::fs::remove_dir_all(root);
@@ -918,11 +1038,12 @@ mod tests {
             OsString::from("x = bytearray(536870912); print(len(x))"),
         ];
         let output = run_sandboxed("/usr/bin/python3", &args, &config).unwrap();
-        assert!(!output.status.success(), "large allocation escaped RLIMIT_AS");
+        assert!(
+            !output.status.success(),
+            "large allocation escaped RLIMIT_AS"
+        );
         let _ = std::fs::remove_dir_all(root);
     }
-
-
 
     #[cfg(target_os = "linux")]
     #[test]
@@ -952,13 +1073,11 @@ mod tests {
             String::from_utf8_lossy(&output.stdout),
             String::from_utf8_lossy(&output.stderr),
         );
-        assert!(String::from_utf8_lossy(&output.stdout).trim().ends_with(&libc::EPERM.to_string()));
+        assert!(String::from_utf8_lossy(&output.stdout)
+            .trim()
+            .ends_with(&libc::EPERM.to_string()));
         let _ = std::fs::remove_dir_all(root);
     }
-
-
-
-
 
     #[cfg(target_os = "linux")]
     #[test]
@@ -976,11 +1095,21 @@ mod tests {
             libc::SYS_clone,
             bad_flags,
         );
-        let args = [OsString::from("-S"), OsString::from("-c"), OsString::from(script)];
+        let args = [
+            OsString::from("-S"),
+            OsString::from("-c"),
+            OsString::from(script),
+        ];
         let output = run_sandboxed("/usr/bin/python3", &args, &config).unwrap();
-        assert!(output.status.success(), "bad clone flags were not denied: {}", String::from_utf8_lossy(&output.stderr));
         assert!(
-            String::from_utf8_lossy(&output.stdout).trim().ends_with(&libc::EPERM.to_string()),
+            output.status.success(),
+            "bad clone flags were not denied: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(
+            String::from_utf8_lossy(&output.stdout)
+                .trim()
+                .ends_with(&libc::EPERM.to_string()),
             "compiler clone errno mismatch: stdout={} stderr={}",
             String::from_utf8_lossy(&output.stdout),
             String::from_utf8_lossy(&output.stderr),
@@ -1001,10 +1130,15 @@ mod tests {
             "import ctypes, os; libc=ctypes.CDLL(None); pid=libc.syscall({}, 0x11, 0, 0, 0, 0); assert pid >= 0, 'clone(SIGCHLD) failed'; os._exit(0) if pid == 0 else None; waited, status=os.waitpid(pid, 0); assert waited == pid and status == 0; print('SANDBOX_SIGCHLD_CLONE=pass')",
             libc::SYS_clone,
         );
-        let args = [OsString::from("-S"), OsString::from("-c"), OsString::from(script)];
+        let args = [
+            OsString::from("-S"),
+            OsString::from("-c"),
+            OsString::from(script),
+        ];
         let output = run_sandboxed("/usr/bin/python3", &args, &config).unwrap();
         assert!(
-            output.status.success() && String::from_utf8_lossy(&output.stdout).contains("SANDBOX_SIGCHLD_CLONE=pass"),
+            output.status.success()
+                && String::from_utf8_lossy(&output.stdout).contains("SANDBOX_SIGCHLD_CLONE=pass"),
             "compiler profile failed clone(SIGCHLD): status={:?} stdout={} stderr={}",
             output.status,
             String::from_utf8_lossy(&output.stdout),
@@ -1012,7 +1146,6 @@ mod tests {
         );
         let _ = std::fs::remove_dir_all(root);
     }
-
 
     #[cfg(target_os = "linux")]
     #[test]
@@ -1040,7 +1173,11 @@ except OSError as error:
 else:
     raise AssertionError('compiler profile allowed AF_INET socketpair')
 print('SANDBOX_SOCKETPAIR_SCOPE=pass')"#;
-        let args = [OsString::from("-S"), OsString::from("-c"), OsString::from(script)];
+        let args = [
+            OsString::from("-S"),
+            OsString::from("-c"),
+            OsString::from(script),
+        ];
         let output = run_sandboxed("/usr/bin/python3", &args, &config).unwrap();
         assert!(
             output.status.success(),
@@ -1066,7 +1203,10 @@ print('SANDBOX_SOCKETPAIR_SCOPE=pass')"#;
             OsString::from("import socket; socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)"),
         ];
         let output = run_sandboxed("/usr/bin/python3", &args, &config).unwrap();
-        assert!(!output.status.success(), "strict sandbox allowed socketpair");
+        assert!(
+            !output.status.success(),
+            "strict sandbox allowed socketpair"
+        );
         let _ = std::fs::remove_dir_all(root);
     }
 
@@ -1085,9 +1225,17 @@ print('SANDBOX_SOCKETPAIR_SCOPE=pass')"#;
             libc::SYS_sendmsg,
             libc::SYS_recvmsg,
         );
-        let args = [OsString::from("-S"), OsString::from("-c"), OsString::from(script)];
+        let args = [
+            OsString::from("-S"),
+            OsString::from("-c"),
+            OsString::from(script),
+        ];
         let output = run_sandboxed("/usr/bin/python3", &args, &config).unwrap();
-        assert!(output.status.success(), "strict send/recv denial failed: {}", String::from_utf8_lossy(&output.stderr));
+        assert!(
+            output.status.success(),
+            "strict send/recv denial failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
         assert!(String::from_utf8_lossy(&output.stdout).contains("STRICT_SEND_RECV_DENY=pass"));
         let _ = std::fs::remove_dir_all(root);
     }

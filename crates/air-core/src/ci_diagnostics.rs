@@ -14,7 +14,11 @@ pub struct CiDiagnostic {
 
 fn language_for_path(path: &str) -> Option<&'static str> {
     let lower = path.to_ascii_lowercase();
-    let ext = lower.rsplit_once('.')?.1.split(|c: char| !c.is_ascii_alphanumeric()).next()?;
+    let ext = lower
+        .rsplit_once('.')?
+        .1
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .next()?;
     match ext {
         "py" => Some("python"),
         "js" | "jsx" | "mjs" | "cjs" => Some("javascript"),
@@ -36,11 +40,15 @@ fn language_for_path(path: &str) -> Option<&'static str> {
 }
 
 fn clean_candidate(token: &str) -> Option<(String, Option<usize>)> {
-    let token = token.trim_matches(|c: char| matches!(c, '[' | ']' | '(' | ')' | ',' | ';' | '"' | '\''));
+    let token =
+        token.trim_matches(|c: char| matches!(c, '[' | ']' | '(' | ')' | ',' | ';' | '"' | '\''));
     let token = token.strip_prefix("file=").unwrap_or(token);
     let before_loc = token.split("::").next().unwrap_or(token);
     if let Some((path, location)) = before_loc.split_once('(') {
-        let line = location.split([',', ')', ':']).next().and_then(|n| n.parse().ok());
+        let line = location
+            .split([',', ')', ':'])
+            .next()
+            .and_then(|n| n.parse().ok());
         return Some((path.trim_end_matches(':').to_owned(), line));
     }
     let pieces: Vec<_> = before_loc.split(':').collect();
@@ -55,14 +63,20 @@ fn path_and_line(line: &str) -> (Option<String>, Option<usize>) {
     if let Some(index) = line.find("file=") {
         let rest = &line[index + "file=".len()..];
         let path = rest.split([',', ' ', ':']).next().unwrap_or("").to_owned();
-        let line_number = line[index..].split("line=").nth(1)
+        let line_number = line[index..]
+            .split("line=")
+            .nth(1)
             .and_then(|tail| tail.split(|c: char| !c.is_ascii_digit()).next())
             .and_then(|number| number.parse().ok());
-        if language_for_path(&path).is_some() { return (Some(path), line_number); }
+        if language_for_path(&path).is_some() {
+            return (Some(path), line_number);
+        }
     }
     for token in line.split_whitespace() {
         if let Some((path, line_number)) = clean_candidate(token) {
-            if language_for_path(&path).is_some() { return (Some(path), line_number); }
+            if language_for_path(&path).is_some() {
+                return (Some(path), line_number);
+            }
         }
     }
     (None, None)
@@ -70,23 +84,38 @@ fn path_and_line(line: &str) -> (Option<String>, Option<usize>) {
 
 fn looks_diagnostic(line: &str) -> bool {
     let lower = line.to_ascii_lowercase();
-    lower.contains("error") || lower.contains("warning") || lower.contains("failed")
-        || lower.contains("traceback") || lower.contains("syntaxerror")
-        || lower.contains("syntax error") || lower.contains("cannot find symbol")
+    lower.contains("error")
+        || lower.contains("warning")
+        || lower.contains("failed")
+        || lower.contains("traceback")
+        || lower.contains("syntaxerror")
+        || lower.contains("syntax error")
+        || lower.contains("cannot find symbol")
 }
 
 /// Parse common compiler/linter/test summaries from workflow logs. Oversized
 /// logs/lines and excess result rows are bounded; unknown language lines remain
 /// available to the caller with language=None.
 pub fn parse_github_actions_log(input: &str) -> Vec<CiDiagnostic> {
-    if input.len() > MAX_LOG_BYTES { return Vec::new(); }
+    if input.len() > MAX_LOG_BYTES {
+        return Vec::new();
+    }
     let mut output = Vec::new();
     for raw in input.lines().take(MAX_DIAGNOSTICS.saturating_mul(8)) {
-        if raw.len() > MAX_LINE_BYTES || !looks_diagnostic(raw) { continue; }
-        if output.len() == MAX_DIAGNOSTICS { break; }
+        if raw.len() > MAX_LINE_BYTES || !looks_diagnostic(raw) {
+            continue;
+        }
+        if output.len() == MAX_DIAGNOSTICS {
+            break;
+        }
         let (path, line) = path_and_line(raw);
         let language = path.as_deref().and_then(language_for_path);
-        output.push(CiDiagnostic { language, path, line, message: raw.trim().to_owned() });
+        output.push(CiDiagnostic {
+            language,
+            path,
+            line,
+            message: raw.trim().to_owned(),
+        });
     }
     output
 }
@@ -104,7 +133,10 @@ mod tests {
             ("schema.sql:7: syntax error near SELECT", "sql"),
             ("web/index.html:8: error: invalid markup", "html_css"),
             ("src/Main.java:9: error: cannot find symbol", "java"),
-            ("src/App.cs(10,2): error CS1001: identifier expected", "csharp"),
+            (
+                "src/App.cs(10,2): error CS1001: identifier expected",
+                "csharp",
+            ),
             ("src/main.cpp:11:3: error: expected expression", "cpp"),
             ("src/main.c:12:4: error: expected expression", "c"),
             ("scripts/build.sh:13: shellcheck error SC2086", "bash"),
@@ -125,12 +157,16 @@ mod tests {
     fn bounds_input_and_ignores_non_diagnostic_lines() {
         assert!(parse_github_actions_log(&"x".repeat(MAX_LOG_BYTES + 1)).is_empty());
         assert!(parse_github_actions_log("Compiling crate air-core\n").is_empty());
-        assert!(parse_github_actions_log(&format!("{}\n", "x".repeat(MAX_LINE_BYTES + 1))).is_empty());
+        assert!(
+            parse_github_actions_log(&format!("{}\n", "x".repeat(MAX_LINE_BYTES + 1))).is_empty()
+        );
     }
 
     #[test]
     fn extracts_path_line_from_ci_annotation_and_preserves_unknown_lines() {
-        let parsed = parse_github_actions_log("::error file=src/main.rs,line=42,col=3::error[E9999]: failure\nCI failed");
+        let parsed = parse_github_actions_log(
+            "::error file=src/main.rs,line=42,col=3::error[E9999]: failure\nCI failed",
+        );
         assert_eq!(parsed[0].language, Some("rust"));
         assert_eq!(parsed[0].path.as_deref(), Some("src/main.rs"));
         assert_eq!(parsed[0].line, Some(42));

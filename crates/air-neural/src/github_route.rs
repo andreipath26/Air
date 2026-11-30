@@ -18,8 +18,12 @@ pub enum GithubDomain {
 
 impl GithubDomain {
     pub const ALL: [Self; 6] = [
-        Self::RepoCode, Self::PullRequestReview, Self::CiLogs,
-        Self::SecurityAlerts, Self::IssuesProjects, Self::ReleasesGists,
+        Self::RepoCode,
+        Self::PullRequestReview,
+        Self::CiLogs,
+        Self::SecurityAlerts,
+        Self::IssuesProjects,
+        Self::ReleasesGists,
     ];
 
     pub const fn name(self) -> &'static str {
@@ -47,25 +51,59 @@ impl GithubDomain {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Language {
-    Python, JavaScript, TypeScript, Sql, HtmlCss, Java, CSharp, Cpp, C,
-    Bash, Go, Rust, Php, Kotlin, Swift,
+    Python,
+    JavaScript,
+    TypeScript,
+    Sql,
+    HtmlCss,
+    Java,
+    CSharp,
+    Cpp,
+    C,
+    Bash,
+    Go,
+    Rust,
+    Php,
+    Kotlin,
+    Swift,
 }
 
 impl Language {
     pub const ALL: [Self; 15] = [
-        Self::Python, Self::JavaScript, Self::TypeScript, Self::Sql, Self::HtmlCss,
-        Self::Java, Self::CSharp, Self::Cpp, Self::C, Self::Bash, Self::Go,
-        Self::Rust, Self::Php, Self::Kotlin, Self::Swift,
+        Self::Python,
+        Self::JavaScript,
+        Self::TypeScript,
+        Self::Sql,
+        Self::HtmlCss,
+        Self::Java,
+        Self::CSharp,
+        Self::Cpp,
+        Self::C,
+        Self::Bash,
+        Self::Go,
+        Self::Rust,
+        Self::Php,
+        Self::Kotlin,
+        Self::Swift,
     ];
 
     pub const fn name(self) -> &'static str {
         match self {
-            Self::Python => "python", Self::JavaScript => "javascript",
-            Self::TypeScript => "typescript", Self::Sql => "sql",
-            Self::HtmlCss => "html_css", Self::Java => "java",
-            Self::CSharp => "csharp", Self::Cpp => "cpp", Self::C => "c",
-            Self::Bash => "bash", Self::Go => "go", Self::Rust => "rust",
-            Self::Php => "php", Self::Kotlin => "kotlin", Self::Swift => "swift",
+            Self::Python => "python",
+            Self::JavaScript => "javascript",
+            Self::TypeScript => "typescript",
+            Self::Sql => "sql",
+            Self::HtmlCss => "html_css",
+            Self::Java => "java",
+            Self::CSharp => "csharp",
+            Self::Cpp => "cpp",
+            Self::C => "c",
+            Self::Bash => "bash",
+            Self::Go => "go",
+            Self::Rust => "rust",
+            Self::Php => "php",
+            Self::Kotlin => "kotlin",
+            Self::Swift => "swift",
         }
     }
 
@@ -100,7 +138,8 @@ pub struct RouteCandidate<T> {
 }
 
 fn tokens(input: &str) -> Vec<String> {
-    input.split(|c: char| !(c.is_ascii_alphanumeric() || c == '+' || c == '#'))
+    input
+        .split(|c: char| !(c.is_ascii_alphanumeric() || c == '+' || c == '#'))
         .filter(|s| !s.is_empty())
         .map(str::to_ascii_lowercase)
         .collect()
@@ -108,7 +147,11 @@ fn tokens(input: &str) -> Vec<String> {
 
 fn lexical_matches(input: &[String], prototype: &str) -> u8 {
     let choices = tokens(prototype);
-    input.iter().filter(|token| choices.iter().any(|choice| choice == *token)).count().min(u8::MAX as usize) as u8
+    input
+        .iter()
+        .filter(|token| choices.iter().any(|choice| choice == *token))
+        .count()
+        .min(u8::MAX as usize) as u8
 }
 
 fn score<T: Copy>(input: &str, prototype: &str, target: T) -> RouteCandidate<T> {
@@ -128,31 +171,41 @@ pub fn route_github_domain(prompt: &str) -> Option<RouteCandidate<GithubDomain>>
     let mut best: Option<RouteCandidate<GithubDomain>> = None;
     for target in GithubDomain::ALL {
         let candidate = score(prompt, target.prototype(), target);
-        if candidate.lexical_matches == 0 { continue; }
+        if candidate.lexical_matches == 0 {
+            continue;
+        }
         if best.map_or(true, |current| {
             candidate.lexical_matches > current.lexical_matches
                 || (candidate.lexical_matches == current.lexical_matches
                     && candidate.hdc_similarity > current.hdc_similarity)
-        }) { best = Some(candidate); }
+        }) {
+            best = Some(candidate);
+        }
     }
     best
 }
 
 /// Return up to limit explicit language matches, sorted by aliases then HDC score.
 pub fn route_languages(prompt: &str, limit: usize) -> Vec<RouteCandidate<Language>> {
-    let mut candidates: Vec<_> = Language::ALL.into_iter()
+    let mut candidates: Vec<_> = Language::ALL
+        .into_iter()
         .map(|target| score(prompt, target.prototype(), target))
         .filter(|candidate| candidate.lexical_matches > 0)
         .collect();
-    candidates.sort_by(|a, b| b.lexical_matches.cmp(&a.lexical_matches)
-        .then_with(|| b.hdc_similarity.cmp(&a.hdc_similarity))
-        .then_with(|| a.target.name().cmp(b.target.name())));
+    candidates.sort_by(|a, b| {
+        b.lexical_matches
+            .cmp(&a.lexical_matches)
+            .then_with(|| b.hdc_similarity.cmp(&a.hdc_similarity))
+            .then_with(|| a.target.name().cmp(b.target.name()))
+    });
     candidates.truncate(limit);
     candidates
 }
 
 /// Report the fixed logical HDC dimension used by this router.
-pub const fn routing_dimension() -> usize { HYPERVECTOR_BITS }
+pub const fn routing_dimension() -> usize {
+    HYPERVECTOR_BITS
+}
 
 #[cfg(test)]
 mod tests {
@@ -167,10 +220,26 @@ mod tests {
 
     #[test]
     fn routes_explicit_domain_and_language_aliases() {
-        assert_eq!(route_github_domain("inspect workflow action logs").unwrap().target, GithubDomain::CiLogs);
-        assert_eq!(route_github_domain("open a dependabot security alert").unwrap().target, GithubDomain::SecurityAlerts);
-        assert_eq!(route_languages("fix this typescript tsc error", 3)[0].target, Language::TypeScript);
-        assert_eq!(route_languages("swiftc reports error in Swift", 2)[0].target, Language::Swift);
+        assert_eq!(
+            route_github_domain("inspect workflow action logs")
+                .unwrap()
+                .target,
+            GithubDomain::CiLogs
+        );
+        assert_eq!(
+            route_github_domain("open a dependabot security alert")
+                .unwrap()
+                .target,
+            GithubDomain::SecurityAlerts
+        );
+        assert_eq!(
+            route_languages("fix this typescript tsc error", 3)[0].target,
+            Language::TypeScript
+        );
+        assert_eq!(
+            route_languages("swiftc reports error in Swift", 2)[0].target,
+            Language::Swift
+        );
         assert!(route_github_domain("what is the weather").is_none());
     }
 

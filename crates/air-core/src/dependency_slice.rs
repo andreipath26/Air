@@ -35,7 +35,9 @@ impl fmt::Display for DependencyError {
 }
 impl Error for DependencyError {}
 impl From<ArchiveError> for DependencyError {
-    fn from(value: ArchiveError) -> Self { Self::Archive(value) }
+    fn from(value: ArchiveError) -> Self {
+        Self::Archive(value)
+    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -69,7 +71,9 @@ impl ContextSlice {
         out.push_str(&header);
         for node in &self.nodes {
             let line = format!("symbol {node}\n");
-            if out.len() + line.len() > max_bytes { break; }
+            if out.len() + line.len() > max_bytes {
+                break;
+            }
             out.push_str(&line);
         }
         for edge in &self.edges {
@@ -79,7 +83,9 @@ impl ContextSlice {
                 DependencyEdgeKind::FunctionUsesType => "uses_type",
             };
             let line = format!("{kind}: {} -> {}\n", edge.from, edge.to);
-            if out.len() + line.len() > max_bytes { break; }
+            if out.len() + line.len() > max_bytes {
+                break;
+            }
             out.push_str(&line);
         }
         Ok(out)
@@ -103,7 +109,8 @@ impl RustDependencyIndexer {
         let mut impl_edges = Vec::new();
 
         for file in files {
-            if file.path.is_empty() || file.path.len() > 256
+            if file.path.is_empty()
+                || file.path.len() > 256
                 || file.path.chars().any(char::is_control)
                 || !paths.insert(file.path)
             {
@@ -112,16 +119,19 @@ impl RustDependencyIndexer {
             if file.text.len() > MAX_SOURCE_FILE_BYTES {
                 return Err(DependencyError::Limit("source file bytes"));
             }
-            total = total.checked_add(file.text.len())
+            total = total
+                .checked_add(file.text.len())
                 .ok_or(DependencyError::Limit("total source bytes"))?;
             if total > MAX_TOTAL_SOURCE_BYTES {
                 return Err(DependencyError::Limit("total source bytes"));
             }
 
             let mut parser = Parser::new();
-            parser.set_language(&tree_sitter_rust::LANGUAGE.into())
+            parser
+                .set_language(&tree_sitter_rust::LANGUAGE.into())
                 .map_err(|_| DependencyError::Parse("Rust grammar unavailable"))?;
-            let tree = parser.parse(file.text, None)
+            let tree = parser
+                .parse(file.text, None)
                 .ok_or(DependencyError::Parse("parser returned no tree"))?;
             let root = tree.root_node();
             if root.has_error() {
@@ -132,12 +142,20 @@ impl RustDependencyIndexer {
             for node in &nodes {
                 if node.kind() == "function_item" {
                     if let Some(name) = node.child_by_field_name("name") {
-                        *name_counts.entry(node_text(name, file.text).to_owned()).or_default() += 1;
+                        *name_counts
+                            .entry(node_text(name, file.text).to_owned())
+                            .or_default() += 1;
                     }
-                } else if matches!(node.kind(), "struct_item" | "enum_item" | "type_item" | "trait_item") {
+                } else if matches!(
+                    node.kind(),
+                    "struct_item" | "enum_item" | "type_item" | "trait_item"
+                ) {
                     if let Some(name) = node.child_by_field_name("name") {
                         let text = node_text(name, file.text);
-                        types.entry(text.to_owned()).or_default().push(format!("{}::{}", file.path, text));
+                        types
+                            .entry(text.to_owned())
+                            .or_default()
+                            .push(format!("{}::{}", file.path, text));
                     }
                 } else if node.kind() == "impl_item" {
                     if let (Some(trait_node), Some(type_node)) = (
@@ -152,8 +170,12 @@ impl RustDependencyIndexer {
             }
 
             for node in &nodes {
-                if node.kind() != "function_item" { continue; }
-                let Some(name_node) = node.child_by_field_name("name") else { continue; };
+                if node.kind() != "function_item" {
+                    continue;
+                }
+                let Some(name_node) = node.child_by_field_name("name") else {
+                    continue;
+                };
                 let name = node_text(name_node, file.text).to_owned();
                 let start = node.start_byte();
                 let id = if name_counts.get(&name).copied().unwrap_or(0) > 1 {
@@ -175,29 +197,46 @@ impl RustDependencyIndexer {
                         }
                     } else if descendant.kind() == "type_identifier" {
                         let value = node_text(descendant, file.text);
-                        if !value.is_empty() { used_types.insert(value.to_owned()); }
+                        if !value.is_empty() {
+                            used_types.insert(value.to_owned());
+                        }
                     } else if descendant.kind() == "scoped_type_identifier" {
                         let value = node_text(descendant, file.text);
-                        if !value.is_empty() { used_types.insert(last_type_name(value).to_owned()); }
+                        if !value.is_empty() {
+                            used_types.insert(last_type_name(value).to_owned());
+                        }
                     }
                 }
-                functions.push(RawFunction { id, name, file: file.path.to_owned(), calls, used_types });
+                functions.push(RawFunction {
+                    id,
+                    name,
+                    file: file.path.to_owned(),
+                    calls,
+                    used_types,
+                });
             }
         }
 
         let mut by_name = BTreeMap::<String, Vec<String>>::new();
         for function in &functions {
-            by_name.entry(function.name.clone()).or_default().push(function.id.clone());
+            by_name
+                .entry(function.name.clone())
+                .or_default()
+                .push(function.id.clone());
         }
-        for ids in by_name.values_mut() { ids.sort(); ids.dedup(); }
+        for ids in by_name.values_mut() {
+            ids.sort();
+            ids.dedup();
+        }
 
         let mut edges = Vec::new();
         for function in &functions {
             for call in &function.calls {
                 if let Some(target) = resolve_unique(call, &by_name) {
-                    edges.push(DependencyEdge::new(
-                        function.id.clone(), target, DependencyEdgeKind::Calls,
-                    ).map_err(DependencyError::InvalidInput)?);
+                    edges.push(
+                        DependencyEdge::new(function.id.clone(), target, DependencyEdgeKind::Calls)
+                            .map_err(DependencyError::InvalidInput)?,
+                    );
                 }
             }
             for used in &function.used_types {
@@ -205,9 +244,14 @@ impl RustDependencyIndexer {
                     Some(candidates) if candidates.len() == 1 => candidates[0].clone(),
                     _ => used.clone(),
                 };
-                edges.push(DependencyEdge::new(
-                    function.id.clone(), target, DependencyEdgeKind::FunctionUsesType,
-                ).map_err(DependencyError::InvalidInput)?);
+                edges.push(
+                    DependencyEdge::new(
+                        function.id.clone(),
+                        target,
+                        DependencyEdgeKind::FunctionUsesType,
+                    )
+                    .map_err(DependencyError::InvalidInput)?,
+                );
             }
         }
         for (file, struct_name, trait_name) in impl_edges {
@@ -219,9 +263,10 @@ impl RustDependencyIndexer {
                 Some(candidates) if candidates.len() == 1 => candidates[0].clone(),
                 _ => trait_name,
             };
-            edges.push(DependencyEdge::new(
-                from, to, DependencyEdgeKind::StructTraitImpl,
-            ).map_err(DependencyError::InvalidInput)?);
+            edges.push(
+                DependencyEdge::new(from, to, DependencyEdgeKind::StructTraitImpl)
+                    .map_err(DependencyError::InvalidInput)?,
+            );
         }
         DependencyGraph::new(edges).map_err(DependencyError::InvalidInput)
     }
@@ -248,7 +293,11 @@ pub fn two_hop_slice(
     if target.is_empty() || target.len() > 512 || target.chars().any(char::is_control) {
         return Err(DependencyError::InvalidInput("slice target"));
     }
-    if max_nodes == 0 || max_nodes > MAX_SLICE_NODES || max_edges == 0 || max_edges > MAX_SLICE_EDGES {
+    if max_nodes == 0
+        || max_nodes > MAX_SLICE_NODES
+        || max_edges == 0
+        || max_edges > MAX_SLICE_EDGES
+    {
         return Err(DependencyError::Limit("slice size"));
     }
     graph.validate().map_err(DependencyError::InvalidInput)?;
@@ -258,11 +307,17 @@ pub fn two_hop_slice(
     queue.push_back(target.to_owned());
     while let Some(node) = queue.pop_front() {
         let hops = distance[&node];
-        if hops == 2 { continue; }
+        if hops == 2 {
+            continue;
+        }
         let mut neighbors = BTreeSet::new();
         for edge in graph.edges() {
-            if edge.from == node { neighbors.insert(edge.to.clone()); }
-            if edge.to == node { neighbors.insert(edge.from.clone()); }
+            if edge.from == node {
+                neighbors.insert(edge.to.clone());
+            }
+            if edge.to == node {
+                neighbors.insert(edge.from.clone());
+            }
         }
         for neighbor in neighbors {
             if !distance.contains_key(&neighbor) {
@@ -274,7 +329,11 @@ pub fn two_hop_slice(
             }
         }
     }
-    let nodes: Vec<String> = distance.keys().filter(|n| n.as_str() != target).cloned().collect();
+    let nodes: Vec<String> = distance
+        .keys()
+        .filter(|n| n.as_str() != target)
+        .cloned()
+        .collect();
     let mut edges = Vec::new();
     for edge in graph.edges() {
         if distance.contains_key(&edge.from) && distance.contains_key(&edge.to) {
@@ -284,11 +343,17 @@ pub fn two_hop_slice(
             edges.push(edge.clone());
         }
     }
-    Ok(ContextSlice { target: target.to_owned(), nodes, edges })
+    Ok(ContextSlice {
+        target: target.to_owned(),
+        nodes,
+        edges,
+    })
 }
 
 /// Read an optional graph from AIRW. Archives predating the graph section return None.
-pub fn graph_from_archive(reader: &ArchiveReader) -> Result<Option<DependencyGraph>, DependencyError> {
+pub fn graph_from_archive(
+    reader: &ArchiveReader,
+) -> Result<Option<DependencyGraph>, DependencyError> {
     air_weights::dependency::read_from_archive(reader).map_err(DependencyError::from)
 }
 
@@ -298,14 +363,22 @@ fn preorder<'tree>(root: Node<'tree>) -> Vec<Node<'tree>> {
     while let Some(node) = stack.pop() {
         output.push(node);
         for i in (0..node.child_count()).rev() {
-            if let Some(child) = node.child(i) { stack.push(child); }
+            if let Some(child) = node.child(i) {
+                stack.push(child);
+            }
         }
     }
     output
 }
 
-fn collect_function_contents<'tree>(root: Node<'tree>, is_root: bool, output: &mut Vec<Node<'tree>>) {
-    if !is_root && root.kind() == "function_item" { return; }
+fn collect_function_contents<'tree>(
+    root: Node<'tree>,
+    is_root: bool,
+    output: &mut Vec<Node<'tree>>,
+) {
+    if !is_root && root.kind() == "function_item" {
+        return;
+    }
     output.push(root);
     for i in 0..root.child_count() {
         if let Some(child) = root.child(i) {
@@ -320,12 +393,21 @@ fn node_text<'a>(node: Node<'_>, source: &'a str) -> &'a str {
 
 fn call_name(raw: &str) -> Option<&str> {
     let raw = raw.trim();
-    if raw.is_empty() { return None; }
+    if raw.is_empty() {
+        return None;
+    }
     let without_generics = raw.split('<').next().unwrap_or(raw).trim();
-    let last = without_generics.rsplit("::").next().unwrap_or(without_generics);
+    let last = without_generics
+        .rsplit("::")
+        .next()
+        .unwrap_or(without_generics);
     let last = last.rsplit('.').next().unwrap_or(last);
     let last = last.rsplit(' ').next().unwrap_or(last);
-    if last.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') { Some(last) } else { None }
+    if last.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+        Some(last)
+    } else {
+        None
+    }
 }
 
 fn last_type_name(raw: &str) -> String {
@@ -347,21 +429,39 @@ mod tests {
     #[test]
     fn indexes_cross_file_calls_types_and_trait_impls() {
         let files = [
-            RustSource { path: "src/main.rs", text: "use crate::view::View; pub fn run(view: View) { helper(); }" },
-            RustSource { path: "src/worker.rs", text: "use crate::types::Widget; pub fn helper() -> Widget { Widget {} }" },
-            RustSource { path: "src/types.rs", text: "pub struct Widget; pub trait Render {} impl Render for Widget {}" },
-            RustSource { path: "src/view.rs", text: "pub struct View;" },
+            RustSource {
+                path: "src/main.rs",
+                text: "use crate::view::View; pub fn run(view: View) { helper(); }",
+            },
+            RustSource {
+                path: "src/worker.rs",
+                text: "use crate::types::Widget; pub fn helper() -> Widget { Widget {} }",
+            },
+            RustSource {
+                path: "src/types.rs",
+                text: "pub struct Widget; pub trait Render {} impl Render for Widget {}",
+            },
+            RustSource {
+                path: "src/view.rs",
+                text: "pub struct View;",
+            },
         ];
         let graph = RustDependencyIndexer::index_sources(&files).unwrap();
-        assert!(graph.edges().iter().any(|e|
-            e.from == "src/main.rs::run" && e.to == "src/worker.rs::helper" && e.kind == DependencyEdgeKind::Calls
-        ));
-        assert!(graph.edges().iter().any(|e|
-            e.from == "src/worker.rs::helper" && e.to == "src/types.rs::Widget" && e.kind == DependencyEdgeKind::FunctionUsesType
-        ));
-        assert!(graph.edges().iter().any(|e|
-            e.from == "src/types.rs::Widget" && e.to == "src/types.rs::Render" && e.kind == DependencyEdgeKind::StructTraitImpl
-        ));
+        assert!(graph.edges().iter().any(|e| e.from == "src/main.rs::run"
+            && e.to == "src/worker.rs::helper"
+            && e.kind == DependencyEdgeKind::Calls));
+        assert!(graph
+            .edges()
+            .iter()
+            .any(|e| e.from == "src/worker.rs::helper"
+                && e.to == "src/types.rs::Widget"
+                && e.kind == DependencyEdgeKind::FunctionUsesType));
+        assert!(graph
+            .edges()
+            .iter()
+            .any(|e| e.from == "src/types.rs::Widget"
+                && e.to == "src/types.rs::Render"
+                && e.kind == DependencyEdgeKind::StructTraitImpl));
     }
 
     #[test]
@@ -371,7 +471,8 @@ mod tests {
             DependencyEdge::new("c", "a", DependencyEdgeKind::Calls).unwrap(),
             DependencyEdge::new("b", "d", DependencyEdgeKind::FunctionUsesType).unwrap(),
             DependencyEdge::new("d", "e", DependencyEdgeKind::Calls).unwrap(),
-        ]).unwrap();
+        ])
+        .unwrap();
         let slice = two_hop_slice(&graph, "a", 8, 16).unwrap();
         assert_eq!(slice.nodes, vec!["b", "c", "d"]);
         assert!(slice.edges.iter().any(|e| e.from == "c" && e.to == "a"));
@@ -380,9 +481,13 @@ mod tests {
 
     #[test]
     fn prompt_context_is_bounded_and_stable() {
-        let graph = DependencyGraph::new(vec![
-            DependencyEdge::new("a", "b", DependencyEdgeKind::Calls).unwrap(),
-        ]).unwrap();
+        let graph = DependencyGraph::new(vec![DependencyEdge::new(
+            "a",
+            "b",
+            DependencyEdgeKind::Calls,
+        )
+        .unwrap()])
+        .unwrap();
         let slice = two_hop_slice(&graph, "a", 4, 4).unwrap();
         let one = slice.to_prompt_context(256).unwrap();
         assert_eq!(one, slice.to_prompt_context(256).unwrap());
@@ -392,9 +497,13 @@ mod tests {
 
     #[test]
     fn slice_limits_are_enforced() {
-        let graph = DependencyGraph::new(vec![
-            DependencyEdge::new("a", "b", DependencyEdgeKind::Calls).unwrap(),
-        ]).unwrap();
+        let graph = DependencyGraph::new(vec![DependencyEdge::new(
+            "a",
+            "b",
+            DependencyEdgeKind::Calls,
+        )
+        .unwrap()])
+        .unwrap();
         assert!(two_hop_slice(&graph, "a", 0, 4).is_err());
         assert!(two_hop_slice(&graph, "a", MAX_SLICE_NODES + 1, 4).is_err());
     }

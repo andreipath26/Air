@@ -153,7 +153,11 @@ pub fn normalized_pair_entropy(top_score: i32, second_score: i32, temperature: f
     let p_top = 1.0 / denominator;
     let p_second = second_weight / denominator;
     let entropy = -(p_top * p_top.ln()
-        + if p_second == 0.0 { 0.0 } else { p_second * p_second.ln() });
+        + if p_second == 0.0 {
+            0.0
+        } else {
+            p_second * p_second.ln()
+        });
     (entropy / std::f64::consts::LN_2).clamp(0.0, 1.0)
 }
 
@@ -183,9 +187,7 @@ fn label_for(labels: &[&str], output: usize) -> String {
 }
 
 fn route_question(first: String, second: String) -> String {
-    format!(
-        "Which interpretation should I use? A) {first}; B) {second}."
-    )
+    format!("Which interpretation should I use? A) {first}; B) {second}.")
 }
 
 fn generic_question() -> String {
@@ -228,7 +230,9 @@ mod tests {
         assert_eq!(
             assessment.action,
             RoutingAction::Clarify {
-                questions: vec!["Which interpretation should I use? A) lifetimes; B) traits.".into()]
+                questions: vec![
+                    "Which interpretation should I use? A) lifetimes; B) traits.".into()
+                ]
             }
         );
     }
@@ -271,7 +275,12 @@ mod tests {
 
     #[test]
     fn explicit_deep_and_bang_escalation_bypass_clarification() {
-        for prompt in ["deep fix this", " DEEP fix this", "!fix this", "  ! fix this"] {
+        for prompt in [
+            "deep fix this",
+            " DEEP fix this",
+            "!fix this",
+            "  ! fix this",
+        ] {
             let result = assess_route(
                 prompt,
                 &[score(0, 50), score(1, 50)],
