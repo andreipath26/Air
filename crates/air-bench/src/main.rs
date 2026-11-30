@@ -1,6 +1,7 @@
 mod ast_rules;
 mod cases;
 mod cases_240;
+mod cases_novel;
 mod gauntlet;
 
 use air_slm::ModelFamily;
@@ -25,9 +26,11 @@ fn main() {
         }
         return;
     }
-    if arg1 == Some("gauntlet") || arg1 == Some("gauntlet-240") {
+    if arg1 == Some("gauntlet") || arg1 == Some("gauntlet-240") || arg1 == Some("gauntlet-novel") {
         let suite = if arg1 == Some("gauntlet-240") {
             SuiteSize::Cases240
+        } else if arg1 == Some("gauntlet-novel") {
+            SuiteSize::CasesNovel
         } else {
             SuiteSize::Cases30
         };

@@ -4,6 +4,7 @@ use crate::ast_rules::{
 };
 use crate::cases::{LanguageKind, FROZEN_GAUNTLET};
 use crate::cases_240::frozen_240_suite;
+use crate::cases_novel::NOVEL_GAUNTLET;
 use air_core::{
     dependency_slice::{two_hop_slice, RustDependencyIndexer, RustSource},
     htn::TaskDag,
@@ -49,6 +50,7 @@ impl AblationMode {
 pub enum SuiteSize {
     Cases30,
     Cases240,
+    CasesNovel,
 }
 
 #[derive(Debug, Serialize)]
@@ -262,6 +264,17 @@ fn collect_cases(
                 prompt: c.prompt.as_str(),
                 initial_code: c.initial_code.as_str(),
                 hidden_tests: c.hidden_tests.as_str(),
+            })
+            .collect(),
+        SuiteSize::CasesNovel => NOVEL_GAUNTLET
+            .iter()
+            .map(|c| UnifiedCase {
+                id: c.id,
+                language: c.language,
+                out_of_scope: false,
+                prompt: c.prompt,
+                initial_code: c.initial_code,
+                hidden_tests: c.hidden_tests,
             })
             .collect(),
     };
@@ -626,6 +639,7 @@ pub fn run_gauntlet_suite(
         suite: match suite {
             SuiteSize::Cases30 => "30-case",
             SuiteSize::Cases240 => "240-case-g01",
+            SuiteSize::CasesNovel => "20-case-novel",
         },
         mode,
         model_family: family.as_str().into(),

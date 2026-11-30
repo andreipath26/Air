@@ -14,7 +14,7 @@ const MAX_REQUEST: usize = 8192;
 const MAX_CONTEXT: usize = 4096;
 const MAX_OUTPUT: usize = 32768;
 const MAX_RULE_BYTES: usize = 1024 * 1024;
-const HELP: &str = "AIR experimental coding interface (proposal only)\n  air-cli coding inspect WEIGHTS.airw\n  air-cli coding native WEIGHTS.airw LANGUAGE TASK [CONTEXT_FILE]\n  air-cli coding native-chat WEIGHTS.airw LANGUAGE [CONTEXT_FILE]\n  air-cli coding hybrid WEIGHTS.airw LANGUAGE TASK LLAMA_SERVER GGUF PORT [CONTEXT_FILE]\n  air-cli coding hybrid-chat WEIGHTS.airw LANGUAGE LLAMA_SERVER GGUF PORT [CONTEXT_FILE]\n  air-cli coding init-empty WEIGHTS.airw LANGUAGE\n  air-cli coding openset WEIGHTS.airw LANGUAGE TASK PORT MODEL_ID [CONTEXT_FILE]\n  air-cli coding openset-chat WEIGHTS.airw LANGUAGE PORT MODEL_ID [CONTEXT_FILE]\n  air-cli coding openset-check PORT MODEL_ID\nHybrid requires a binary compiled with --features hybrid. Candidates are not behaviorally verified.";
+const HELP: &str = "AIR experimental coding interface (proposal only)\n  air-cli coding inspect WEIGHTS.airw\n  air-cli coding verify-package WEIGHTS.airw\n  air-cli coding native-verified WEIGHTS.airw LANGUAGE TASK TESTS_FILE [CONTEXT_FILE]\n  air-cli coding ir-run PROGRAM.json INPUTS.json [CAPABILITIES.json]\n  air-cli coding ir-decompose GOAL AVAILABLE_OPS.json\n  air-cli coding ir-resolve GOAL AVAILABLE_OPS.json PORT QWEN_MODEL_ID\n  air-cli coding learn-procedure NAME SAMPLES.json OUTPUT.airw\n  air-cli coding native WEIGHTS.airw LANGUAGE 'compose NAME: a b CAPABILITY'\n  air-cli coding native WEIGHTS.airw LANGUAGE 'collect NAME: positive square sum'\n  air-cli coding native WEIGHTS.airw LANGUAGE TASK [CONTEXT_FILE]\n  air-cli coding native-chat WEIGHTS.airw LANGUAGE [CONTEXT_FILE]\n  air-cli coding hybrid WEIGHTS.airw LANGUAGE TASK LLAMA_SERVER GGUF PORT [CONTEXT_FILE]\n  air-cli coding hybrid-chat WEIGHTS.airw LANGUAGE LLAMA_SERVER GGUF PORT [CONTEXT_FILE]\n  air-cli coding init-empty WEIGHTS.airw LANGUAGE\n  air-cli coding openset WEIGHTS.airw LANGUAGE TASK PORT MODEL_ID [CONTEXT_FILE]\n  air-cli coding openset-chat WEIGHTS.airw LANGUAGE PORT MODEL_ID [CONTEXT_FILE]\n  air-cli coding openset-check PORT MODEL_ID\nHybrid requires a binary compiled with --features hybrid. Candidates are not behaviorally verified unless using native-verified.";
 #[derive(Debug, Serialize)]
 struct Answer {
     mode: &'static str,
@@ -139,6 +139,27 @@ impl Native {
             .any(|l| l == language)
         {
             return Ok(Answer::abstain(mode, "language absent from AIRW"));
+        }
+        if context.is_empty()
+            && matches!(language, "rust" | "python")
+            && task.starts_with("compose ")
+        {
+            let caps = air_core::executable_coding::load(&self.archive)?;
+            if let Some((name, code)) = air_core::executable_coding::compose(task, &caps)? {
+                let candidate = air_core::executable_coding::render(language, &name, &code)?;
+                return Ok(Answer::proposal(mode, "native_composed_ir", 0, candidate));
+            }
+            return Ok(Answer::abstain(mode, "unresolved executable capability"));
+        }
+        if context.is_empty()
+            && matches!(language, "rust" | "python")
+            && task.starts_with("collect ")
+        {
+            if let Some((name, program)) = air_core::collection_coding::parse(task)? {
+                let candidate = air_core::collection_coding::render(language, &name, program)?;
+                return Ok(Answer::proposal(mode, "native_collection_ir", 0, candidate));
+            }
+            return Ok(Answer::abstain(mode, "unresolved collection operation"));
         }
         // Exact archived examples are explicitly labelled as replay, not intelligence.
         // Context-bearing requests cannot safely replay a context-free candidate.
@@ -371,10 +392,232 @@ fn openset_budget(task: &str) -> Result<(u32, u64)> {
     }
     Ok((tokens, timeout))
 }
+fn verify_candidate_in_shm(
+    language: &str,
+    candidate: &str,
+    tests_src: &str,
+) -> std::result::Result<(), String> {
+    let base = if Path::new("/dev/shm").is_dir() {
+        std::path::PathBuf::from("/dev/shm")
+    } else {
+        std::env::temp_dir()
+    };
+    static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let dir = base.join(format!("air_cli_verify_{}_{}", std::process::id(), seq));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).map_err(|e| format!("mkdir failed: {e}"))?;
+    let combined = format!("{candidate}\n{tests_src}\n");
+    let res = match language {
+        "rust" => {
+            let src = dir.join("main.rs");
+            let bin = dir.join("main_bin");
+            std::fs::write(&src, &combined).map_err(|e| format!("write failed: {e}"))?;
+            let compile = std::process::Command::new("rustc")
+                .args(["--edition", "2021"])
+                .arg(&src)
+                .arg("-o")
+                .arg(&bin)
+                .output()
+                .map_err(|e| format!("rustc launch failed: {e}"))?;
+            if !compile.status.success() {
+                Err(String::from_utf8_lossy(&compile.stderr).to_string())
+            } else {
+                let run = std::process::Command::new(&bin)
+                    .output()
+                    .map_err(|e| format!("binary run failed: {e}"))?;
+                if run.status.success() {
+                    Ok(())
+                } else {
+                    Err(String::from_utf8_lossy(&run.stderr).to_string())
+                }
+            }
+        }
+        "python" => {
+            let script = dir.join("test_case.py");
+            std::fs::write(&script, &combined).map_err(|e| format!("write failed: {e}"))?;
+            let run = std::process::Command::new("python3")
+                .arg(&script)
+                .output()
+                .map_err(|e| format!("python3 launch failed: {e}"))?;
+            if run.status.success() {
+                Ok(())
+            } else {
+                Err(String::from_utf8_lossy(&run.stderr).to_string())
+            }
+        }
+        _ => Err(format!("unsupported verification language '{language}'")),
+    };
+    let _ = std::fs::remove_dir_all(&dir);
+    res
+}
+
 pub fn run(args: &[String]) -> Result<()> {
     match args.first().map(String::as_str) {
         None | Some("--help" | "-h") => {
             println!("{HELP}");
+            Ok(())
+        }
+        Some("verify-package") if args.len() == 2 => {
+            let archive = ArchiveReader::open(Path::new(&args[1]))?;
+            let manifest = archive.manifest();
+            let caps = air_core::executable_coding::load(&archive).unwrap_or_default();
+            println!(
+                "{}",
+                serde_json::json!({
+                    "status": "valid",
+                    "package": manifest.package,
+                    "languages": manifest.languages,
+                    "executable_capabilities": caps.len(),
+                    "integrity": "checksum_verified",
+                })
+            );
+            Ok(())
+        }
+        Some("native-verified") if (5..=6).contains(&args.len()) => {
+            let native = Native::open(Path::new(&args[1]))?;
+            let context = read_context(args.get(5))?;
+            let mut tests_src = String::new();
+            File::open(&args[4])?
+                .take((MAX_OUTPUT + 1) as u64)
+                .read_to_string(&mut tests_src)?;
+            if tests_src.len() > MAX_OUTPUT {
+                return Err("tests file exceeds 32 KiB limit".into());
+            }
+            let mut answer = native.propose("native-verified", &args[2], &args[3], &context)?;
+            if let Some(candidate) = answer.candidate.as_deref() {
+                match verify_candidate_in_shm(&args[2], candidate, &tests_src) {
+                    Ok(()) => {
+                        answer.status = "verified";
+                        answer.verification = "passed";
+                    }
+                    Err(err) => {
+                        answer.status = "rejected";
+                        answer.verification = "failed";
+                        answer.reason = Some(err.chars().take(512).collect());
+                    }
+                }
+            }
+            emit(&answer)
+        }
+        #[cfg(feature = "hybrid")]
+        Some("ir-resolve") if args.len() == 5 => {
+            let mut raw = Vec::new();
+            File::open(&args[2])?.take(65537).read_to_end(&mut raw)?;
+            if raw.len() > 65536 {
+                return Err("operation list too large".into());
+            }
+            let available: Vec<String> = serde_json::from_slice(&raw)?;
+            let plan = air_core::program_ir::partial_escalation(&args[1], &available)
+                .ok_or("no missing operation to resolve")?;
+            if !args[4].to_ascii_lowercase().contains("qwen") {
+                return Err("ir-resolve requires a Qwen model ID".into());
+            }
+            let (max_new_tokens, timeout) = openset_budget(&plan.prompt)?;
+            let limits = air_slm::ResourceLimits {
+                context_tokens: 2048,
+                max_new_tokens,
+                ..Default::default()
+            };
+            let backend = air_slm::OpenSetBackend::with_timeout(
+                args[3].parse()?,
+                &args[4],
+                limits,
+                std::time::Duration::from_secs(timeout),
+            )?;
+            let options = air_slm::GenerationOptions {
+                max_new_tokens,
+                ..Default::default()
+            };
+            let (result, telemetry) = backend.complete_with_telemetry(&plan.prompt, &options)?;
+            println!(
+                "{}",
+                serde_json::json!({
+                    "status": "unverified_operation_proposal",
+                    "model_calls": 1,
+                    "reused": plan.reuse,
+                    "requested": plan.unresolved,
+                    "candidate": result.text,
+                    "telemetry": telemetry,
+                })
+            );
+            Ok(())
+        }
+        Some("ir-run") if (3..=4).contains(&args.len()) => {
+            fn read_json(path: &str) -> Result<Vec<u8>> {
+                let mut raw = Vec::new();
+                File::open(path)?.take(1_048_577).read_to_end(&mut raw)?;
+                if raw.len() > 1_048_576 {
+                    return Err("IR file limit".into());
+                }
+                Ok(raw)
+            }
+            let program: air_core::program_ir::Program =
+                serde_json::from_slice(&read_json(&args[1])?)?;
+            let inputs: std::collections::BTreeMap<String, air_core::program_ir::Value> =
+                serde_json::from_slice(&read_json(&args[2])?)?;
+            let caps = if args.len() == 4 {
+                serde_json::from_slice(&read_json(&args[3])?)?
+            } else {
+                air_core::program_ir::CapabilityRegistry::default()
+            };
+            let report = air_core::program_ir::execute(&program, inputs, &caps)?;
+            println!(
+                "{}",
+                serde_json::json!({
+                    "variables": report.variables,
+                    "events": report.events,
+                    "result": report.result,
+                    "steps": report.steps,
+                })
+            );
+            Ok(())
+        }
+        Some("ir-decompose") if args.len() == 3 => {
+            let mut raw = Vec::new();
+            File::open(&args[2])?.take(65537).read_to_end(&mut raw)?;
+            if raw.len() > 65536 {
+                return Err("operation list too large".into());
+            }
+            let available: Vec<String> = serde_json::from_slice(&raw)?;
+            let plan = air_core::program_ir::partial_escalation(&args[1], &available);
+            println!(
+                "{}",
+                serde_json::to_string(&plan.map(|p| {
+                    serde_json::json!({
+                        "reuse": p.reuse,
+                        "unresolved": p.unresolved,
+                        "qwen_prompt": p.prompt,
+                    })
+                }))?
+            );
+            Ok(())
+        }
+        Some("learn-procedure") if args.len() == 4 => {
+            let mut raw = Vec::new();
+            File::open(&args[2])?.take(65537).read_to_end(&mut raw)?;
+            if raw.len() > 65536 {
+                return Err("sample file too large".into());
+            }
+            let samples = serde_json::from_slice(&raw)?;
+            let capability = air_core::executable_coding::learn(&args[1], samples)?
+                .ok_or("no learned procedure matches independent examples")?;
+            let bytes = air_core::executable_coding::pack(&[capability])?;
+            std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&args[3])?
+                .write_all(&bytes)?;
+            println!(
+                "{}",
+                serde_json::json!({
+                    "status": "learned_from_examples",
+                    "model_calls": 0,
+                    "archive_bytes": bytes.len(),
+                    "scope": "checked_i64_expression",
+                    "verification": "finite_examples_only",
+                })
+            );
             Ok(())
         }
         Some("init-empty") if args.len() == 3 => {
@@ -507,6 +750,26 @@ mod tests {
         assert_eq!(a.verification, "unverified");
     }
     #[test]
+    fn native_composition_is_not_archive_replay() {
+        let n = fixture();
+        let a = n
+            .propose("native", "rust", "compose new_formula: a b mul 7 add", "")
+            .unwrap();
+        assert_eq!(a.origin, "native_composed_ir");
+        assert_eq!(a.model_calls, 0);
+        assert!(a.candidate.unwrap().contains("checked_mul"));
+    }
+    #[test]
+    fn collection_synthesis_has_zero_model_calls() {
+        let n = fixture();
+        let a = n
+            .propose("native", "rust", "collect air_sum: positive square sum", "")
+            .unwrap();
+        assert_eq!(a.origin, "native_collection_ir");
+        assert_eq!(a.model_calls, 0);
+        assert!(a.candidate.unwrap().contains("checked_add"));
+    }
+    #[test]
     fn native_proposals_are_never_claimed_verified() {
         let n = fixture();
         let a = n.propose("native", "rust", "Add two values", "").unwrap();
@@ -533,5 +796,20 @@ mod tests {
             n.propose("native", "python", "add", "").unwrap().status,
             "abstained"
         );
+    }
+    #[test]
+    fn verify_candidate_in_shm_accepts_passing_and_rejects_failing() {
+        let ok = verify_candidate_in_shm(
+            "python",
+            "def sq(x):\n    return x * x",
+            "assert sq(4) == 16",
+        );
+        assert!(ok.is_ok());
+        let bad = verify_candidate_in_shm(
+            "python",
+            "def sq(x):\n    return x + 1",
+            "assert sq(4) == 16",
+        );
+        assert!(bad.is_err());
     }
 }

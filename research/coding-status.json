@@ -1,36 +1,35 @@
 {
-  "version": 1,
-  "as_of": "2026-11-28",
+  "version": 2,
+  "as_of": "2026-11-30",
   "branch": "feat/neuro-symbolic-dual-gauntlet",
-  "source_baseline": "a23763c538d005283eb0997fe6d00274cd62007e",
-  "validated_pr_head": "fd235c58afcc1e9aa9841e03e5e2f3d6424b57cc",
-  "consolidation": {
-    "merged_prs": 13,
-    "open_prs_at_baseline": 0
-  },
-  "ci": {
-    "runs": [
-      46194958240,
-      46194958194,
-      46194958198,
-      46194954540
-    ],
-    "workspace_passed": 292,
-    "workspace_failed": 0,
-    "core_passed": 159,
-    "fuzzy_passed": 6,
-    "mode_a_passed": 12,
-    "mode_b_passed": 12,
-    "mode_b_backend": "deterministic_mock"
-  },
+  "reconciled_prs": [62, 63, 64, 65, 66, 67, 68, 69],
   "implementation": {
-    "native_cli": "proposal_only",
-    "hybrid_cli": "proposal_only",
+    "native_cli": "verified_or_abstain_with_shm_harness",
+    "hybrid_cli": "optional_local_llama_cpp_and_ir_resolve",
+    "executable_ir": [
+      "air_core::executable_coding",
+      "air_core::collection_coding",
+      "air_core::program_ir"
+    ],
     "parser_language_entries": 15,
     "github": "partial",
     "warm_rust_verifier": "ci_validated_library",
     "adversarial_critic": "ci_validated_library",
-    "production_learned_airw": "missing"
+    "production_learned_airw": "experimental_only"
+  },
+  "cloud_vm_development_runs": {
+    "hardware": "2-vCPU Linux cloud VM (NOT Dell Latitude 7490)",
+    "model": "unsloth/gemma-4-E2B-it-GGUF (gemma-4-E2B-it-Q4_K_M.gguf)",
+    "gauntlet_30": {
+      "raw_slm": "0/30",
+      "decomp_only": "19/30",
+      "air_native": "15/30",
+      "air_hybrid_post_gbnf": "27/30"
+    },
+    "gauntlet_240_air_native": {
+      "passed": "230/240",
+      "abstention": "40/40"
+    }
   },
   "gates": {
     "G01-Code": "open",
@@ -39,5 +38,9 @@
   },
   "deployment_ready": false,
   "real_model_dell_validated": false,
-  "historical_ledgers": "preserved; no acceptance evidence inferred"
+  "dell_hardware_blockers": [
+    "Physical Dell Latitude 7490 (i7-8650U, 16 GB RAM, NVMe, no dGPU) execution",
+    "Pinned Qwen2.5-Coder-7B-Instruct Q4_K_M and Qwen 3B control runs",
+    "Intel RAPL whole-system energy and whole-system peak RAM telemetry"
+  ]
 }
