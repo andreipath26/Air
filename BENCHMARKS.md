@@ -1,8 +1,31 @@
 # AIR Coding Benchmarks
 
-**Status: GitHub Actions verifies the current Rust workspace and deterministic pipeline smoke. Historical model results remain unverified, and the original frozen gauntlet remains unavailable.**
+**Status: Verified on 2-vCPU Linux cloud VM (`llama-server` + `gemma-4-E2B-it-Q4_K_M.gguf` + `/dev/shm` `rustc`/`python3`) and GitHub Actions CI. Dell Latitude 7490 + `Qwen2.5-Coder-7B-Instruct` `Q4_K_M` + RAPL energy measurements remain required for final `G01-Code` / `G02-Code` hardware sign-off.**
 
-This report separates current CI checks and a deterministic pipeline smoke from historical pre-loss model results. The smoke uses static snippets and generated AIRW fixtures; Mode B uses `DeterministicMock` with no model. It did not run Gemma, SmolLM, Qwen, or any model on the Dell Latitude 7490.
+This report separates current CI checks and cloud-VM real-model gauntlet runs from historical pre-loss model results.
+
+## Real-model 30-case ablation & 240-case G01-Code gauntlet (2-vCPU cloud VM) — 2026-11-30
+
+Executed in `/dev/shm` with real `rustc --edition 2021` and `python3` compilation/unit-test verification (no mocks) and real `llama.cpp` (`llama-server`) inference using `unsloth/gemma-4-E2B-it-GGUF` (`gemma-4-E2B-it-Q4_K_M.gguf`) on a 2-vCPU Linux cloud VM (NOT Dell Latitude 7490 hardware; no RAPL energy telemetry available).
+
+### 30-case Rust & Python `/dev/shm` gauntlet (`air-bench gauntlet`)
+
+| Mode | Passed | `pass@1` | Median (ms) | p95 (ms) | Tokens generated | `.airw` hit rate | Bench proc peak RSS (MB) | Notes |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| `raw-slm` (`gemma-4-e2b`) | 0/30 | 0.000 | — | — | 2,321 | 0.000 | — | Baseline before GBNF fix; Markdown backtick fence failures |
+| `decomp-only` (`gemma-4-e2b`) | 19/30 | 0.633 | 10,438.42 | 35,171.31 | 2,401 | 0.000 | — | HTN decomposition + 2-hop slice, no oracle retries |
+| `air-hybrid` (pre-GBNF fix, `gemma-4-e2b`) | 19/30 | 0.633 | 11,939.56 | 124,180.82 | 7,902 | 0.467 | — | Rigid single-line GBNF caused retry token bloat |
+| `air-native` (zero-LLM, `.airw` + `tree-sitter` synth) | 15/30 | 0.500 | 181.34 | 329.21 | 0 | 0.500 | 4.03 | Deterministic AST repair + signature-guided synthesis |
+| **`air-hybrid` (post-GBNF fix + `.airw` synth, `gemma-4-e2b`)** | **27/30** | **0.900** | **2,549.40** | **121,270.58** | **3,358** | **0.500** | **4.03** | Multi-line GBNF (`crates/air-slm/src/grammar.rs`) + `.airw` synth; 57.5% fewer tokens vs pre-fix; batched (`0..15`, `15..23`, `23..30`) |
+
+### 240-case `G01-Code` `/dev/shm` gauntlet (`air-bench gauntlet-240`)
+
+| Mode | Passed | `pass@1` | Abstention | Median (ms) | p95 (ms) | Tokens generated | `.airw` hit rate | Bench proc peak RSS (MB) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `air-native` (zero-LLM) | 230/240 | 0.958 | 40/40 | 287.87 | 352.96 | 0 | 0.792 | 4.16 |
+
+> [!NOTE]
+> These measurements were collected on a 2-vCPU cloud VM with `gemma-4-E2B-it-Q4_K_M.gguf` and measure `air-bench` process peak RSS (the `llama-server` child process holds the ~3.0 GB quantized model weights separately). Acceptance gates `G01-Code`, `G02-Code`, and coding `P22` still require physical Dell Latitude 7490 hardware runs with `Qwen2.5-Coder-7B-Instruct` (`Q4_K_M`) and RAPL energy measurements.
 
 ## Consolidated validation — 2026-11-28 (latest)
 

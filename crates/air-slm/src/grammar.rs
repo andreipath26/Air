@@ -121,40 +121,31 @@ impl OutputGrammar {
 }
 
 // A structured source subset covering declarations, function signatures, and
-// balanced code blocks. The block rule is recursive so nested Rust blocks work.
-const RUST_GBNF: &str = r##"root ::= ws item (ws item)*
-item ::= function | struct-decl | enum-decl | trait-decl | use-decl | type-decl | const-decl | impl-decl | comment
-function ::= visibility "async "? "fn " identifier generics? "(" text ")" return-type? ws block
-struct-decl ::= visibility "struct " identifier generics? ws (";" | "{" text "}")
-enum-decl ::= visibility "enum " identifier generics? ws "{" text "}"
-trait-decl ::= visibility "trait " identifier generics? ws "{" text "}"
-impl-decl ::= "impl " generics? text "{" (block | text)* "}"
-use-decl ::= visibility "use " text ";"
-type-decl ::= visibility "type " identifier generics? ws "=" text ";"
-const-decl ::= visibility ("const " | "static ") identifier ws ":" text "=" text ";"
-comment ::= "//" text
+// balanced code blocks without Markdown backtick fences or conversational prose.
+const RUST_GBNF: &str = r##"root ::= ws item (ws item)* ws
+item ::= function | struct-decl | enum-decl | trait-decl | use-decl | type-decl | const-decl | impl-decl | attr | comment
+attr ::= "#[" [^\r\n`]+ "]"
+function ::= visibility "async "? "fn " identifier sig-rest ws block
+sig-rest ::= [^`{\r\n]*
+struct-decl ::= visibility "struct " identifier sig-rest ws (";" | block)
+enum-decl ::= visibility "enum " identifier sig-rest ws block
+trait-decl ::= visibility "trait " identifier sig-rest ws block
+impl-decl ::= "impl" sig-rest ws block
+use-decl ::= visibility "use " [^`;\r\n]+ ";"
+type-decl ::= visibility "type " identifier [^`;\r\n]+ ";"
+const-decl ::= visibility ("const " | "static ") identifier [^`;\r\n]+ ";"
+comment ::= "//" [^\r\n`]*
 visibility ::= "pub " | "pub(crate) " | ""
-return-type ::= " -> " text
-generics ::= "<" text ">"
 identifier ::= [A-Za-z_][A-Za-z0-9_]*
 block ::= "{" (block | block-char)* "}"
-block-char ::= [^{}]
-text ::= [^;{}()]+
+block-char ::= [^`{}]
 ws ::= [ \t\r\n]*
 "##;
 
-const PYTHON_GBNF: &str = r##"root ::= statement (newline statement)*
-statement ::= function | async-function | class | import | assignment | control | comment
-function ::= indent? "def " identifier "(" text ")" text? ":"
-async-function ::= indent? "async def " identifier "(" text ")" text? ":"
-class ::= indent? "class " identifier text? ":"
-import ::= indent? ("import " | "from ") text
-assignment ::= indent? identifier text? "=" text
-control ::= indent? ("if " | "elif " | "for " | "while " | "with " | "return " | "raise " | "assert ") text? ":"
-comment ::= indent? "#" text
-identifier ::= [A-Za-z_][A-Za-z0-9_]*
-indent ::= " "*
-text ::= [^\r\n]+
+const PYTHON_GBNF: &str = r##"root ::= py-start (newline py-line)* newline?
+py-start ::= ("def " | "async def " | "class " | "import " | "from " | "@" | "#") py-chars
+py-line ::= py-chars?
+py-chars ::= [^\r\n`]+
 newline ::= "\r"? "\n"
 "##;
 
