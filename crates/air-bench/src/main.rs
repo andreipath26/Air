@@ -1,8 +1,10 @@
+mod ast_rules;
 mod cases;
+mod cases_240;
 mod gauntlet;
 
 use air_slm::ModelFamily;
-use gauntlet::{run_gauntlet, AblationMode};
+use gauntlet::{run_gauntlet_suite, AblationMode, SuiteSize};
 use std::{hint::black_box, time::Instant};
 
 fn parse_model_family(s: Option<&str>) -> ModelFamily {
@@ -14,28 +16,36 @@ fn parse_model_family(s: Option<&str>) -> ModelFamily {
 }
 
 fn main() {
-    let arg1 = std::env::args().nth(1);
-    if arg1.as_deref() == Some("retrieval") {
+    let args: Vec<String> = std::env::args().collect();
+    let arg1 = args.get(1).map(String::as_str);
+    if arg1 == Some("retrieval") {
         if let Err(e) = retrieval() {
             eprintln!("{e}");
             std::process::exit(2);
         }
         return;
     }
-    if arg1.as_deref() == Some("gauntlet") {
-        let mode_str = std::env::args()
-            .nth(2)
-            .unwrap_or_else(|| "air-native".into());
-        let mode = match AblationMode::parse(&mode_str) {
+    if arg1 == Some("gauntlet") || arg1 == Some("gauntlet-240") {
+        let suite = if arg1 == Some("gauntlet-240") {
+            SuiteSize::Cases240
+        } else {
+            SuiteSize::Cases30
+        };
+        let mode_str = args.get(2).map(String::as_str).unwrap_or("air-native");
+        let mode = match AblationMode::parse(mode_str) {
             Ok(m) => m,
             Err(e) => {
                 eprintln!("{e}");
                 std::process::exit(2);
             }
         };
-        let family_arg = std::env::args().nth(3);
-        let family = parse_model_family(family_arg.as_deref());
-        let report = run_gauntlet(mode, family);
+        let family = parse_model_family(args.get(3).map(String::as_str));
+        let offset = args
+            .get(4)
+            .and_then(|s| s.parse::<usize>().ok())
+            .unwrap_or(0);
+        let limit = args.get(5).and_then(|s| s.parse::<usize>().ok());
+        let report = run_gauntlet_suite(mode, family, suite, offset, limit);
         match serde_json::to_string_pretty(&report) {
             Ok(json) => println!("{json}"),
             Err(e) => {
@@ -46,7 +56,7 @@ fn main() {
         return;
     }
 
-    let n: u64 = match arg1.unwrap_or_else(|| "100000".into()).parse() {
+    let n: u64 = match arg1.unwrap_or("100000").parse() {
         Ok(n) if n > 0 => n,
         _ => {
             eprintln!("Expected positive iteration count");

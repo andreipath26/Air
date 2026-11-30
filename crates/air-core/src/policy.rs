@@ -30,6 +30,7 @@ pub struct Review {
 }
 pub struct Policy {
     db: Connection,
+    #[cfg_attr(not(feature = "track-b"), allow(dead_code))]
     pub(crate) path: std::path::PathBuf,
 }
 impl Policy {
