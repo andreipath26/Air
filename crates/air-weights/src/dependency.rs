@@ -2,7 +2,6 @@
 //! Legacy AIRW readers ignore this section; readers that understand it validate
 //! and decode it on demand so the archive remains mmap-backed by default.
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
 
 pub const DEPENDENCY_GRAPH_SECTION: &str = "dependency-graph.v1";
 pub const DEPENDENCY_GRAPH_KIND: &str = "dependency-graph-v1";

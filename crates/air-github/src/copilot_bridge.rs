@@ -11,18 +11,14 @@ use reqwest::{
     Url,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
-use std::{
-    fmt,
-    sync::{Arc, Mutex},
-    time::Duration,
-};
+use serde_json::Value;
+use std::{fmt, sync::Arc, time::Duration};
 
 const MAX_RESPONSE_BYTES: usize = 1_048_576;
 const MAX_ERROR_BYTES: usize = 4096;
 const MAX_INTENT_BYTES: usize = 8192;
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct CopilotBridgeConfig {
     /// Base URL of a bridge explicitly operated/configured by the caller.
     pub endpoint: Option<String>,
@@ -45,17 +41,6 @@ impl fmt::Debug for CopilotBridgeConfig {
                 &self.bridge_token.as_ref().map(|_| "[REDACTED]"),
             )
             .finish()
-    }
-}
-
-impl Default for CopilotBridgeConfig {
-    fn default() -> Self {
-        Self {
-            endpoint: None,
-            enabled: false,
-            allowed_repositories: Vec::new(),
-            bridge_token: None,
-        }
     }
 }
 
@@ -459,6 +444,8 @@ fn validate_intent(intent: &str, metadata: &Value) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
+    use std::sync::Mutex;
 
     #[derive(Default)]
     struct MockTransport {

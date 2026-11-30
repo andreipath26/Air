@@ -146,11 +146,8 @@ impl PackedPrototype {
             return Err(CompactionError::InvalidPrototype);
         }
         let mut words = [0u64; HDC_WORDS];
-        for (word, chunk) in words.iter_mut().zip(bytes.chunks_exact(8)) {
-            let raw: [u8; 8] = chunk
-                .try_into()
-                .map_err(|_| CompactionError::InvalidPrototype)?;
-            *word = u64::from_le_bytes(raw);
+        for (word, raw) in words.iter_mut().zip(bytes.as_chunks::<8>().0) {
+            *word = u64::from_le_bytes(*raw);
         }
         if words[HDC_WORDS - 1] & !HDC_LAST_WORD_MASK != 0 {
             return Err(CompactionError::InvalidPrototype);

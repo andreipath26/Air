@@ -321,7 +321,7 @@ pub fn two_hop_slice(
         }
         for neighbor in neighbors {
             if !distance.contains_key(&neighbor) {
-                if distance.len() >= max_nodes + 1 {
+                if distance.len() > max_nodes {
                     return Err(DependencyError::Limit("slice node count"));
                 }
                 distance.insert(neighbor.clone(), hops + 1);

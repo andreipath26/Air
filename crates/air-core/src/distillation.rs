@@ -7,7 +7,6 @@ use air_weights::{
     overlay::{build_delta_archive, decode_delta_archive, DeltaTemplate},
     ArchiveError, ArchiveReader,
 };
-use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
     error::Error,
@@ -16,7 +15,7 @@ use std::{
 };
 
 pub const HDC_BITS: usize = 10_000;
-pub const HDC_WORDS: usize = (HDC_BITS + 63) / 64;
+pub const HDC_WORDS: usize = HDC_BITS.div_ceil(64);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Verification {

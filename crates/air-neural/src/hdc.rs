@@ -85,11 +85,11 @@ impl HyperVector {
             return *self;
         }
         let mut out = Self::zero();
-        for word_index in 0..HYPERVECTOR_WORDS {
+        for (word_index, slot) in out.0.iter_mut().enumerate() {
             let destination = word_index * 64;
             let count = (HYPERVECTOR_BITS - destination).min(64);
             let source = (destination + HYPERVECTOR_BITS - shift) % HYPERVECTOR_BITS;
-            out.0[word_index] = self.read_circular(source, count);
+            *slot = self.read_circular(source, count);
         }
         out.mask_padding();
         out

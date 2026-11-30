@@ -174,7 +174,7 @@ pub fn route_github_domain(prompt: &str) -> Option<RouteCandidate<GithubDomain>>
         if candidate.lexical_matches == 0 {
             continue;
         }
-        if best.map_or(true, |current| {
+        if best.is_none_or(|current| {
             candidate.lexical_matches > current.lexical_matches
                 || (candidate.lexical_matches == current.lexical_matches
                     && candidate.hdc_similarity > current.hdc_similarity)

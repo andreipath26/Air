@@ -1,7 +1,7 @@
 //! AIRW delta overlay builder used by online solution distillation.
 use super::{ArchiveBuilder, ArchiveError, ArchiveReader};
 use serde::{Deserialize, Serialize};
-use std::{fs, path::Path};
+use std::path::Path;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct DeltaTemplate {
@@ -65,6 +65,7 @@ impl MappedDeltaOverlay {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
     use std::sync::atomic::{AtomicUsize, Ordering};
     static NEXT: AtomicUsize = AtomicUsize::new(0);
     fn sample(name: &str) -> DeltaTemplate {

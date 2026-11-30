@@ -262,7 +262,7 @@ fn hdc_route_rule(prompt: &str) -> Option<&'static str> {
     let mut best: Option<(&'static str, u32)> = None;
     for (rule_id, desc) in candidates {
         let d = hamming_distance(&q, &HyperVector::item(desc));
-        if best.map_or(true, |(_, bd)| d < bd) {
+        if best.is_none_or(|(_, bd)| d < bd) {
             best = Some((rule_id, d));
         }
     }
@@ -374,7 +374,7 @@ fn configured_slm(family: ModelFamily) -> Option<LlamaCppRunner> {
 }
 
 fn estimate_tokens(text: &str) -> usize {
-    (text.len() + 3) / 4
+    text.len().div_ceil(4)
 }
 
 pub fn peak_rss_kb() -> u64 {

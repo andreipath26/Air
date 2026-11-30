@@ -17,10 +17,12 @@ pub enum TaskCategory {
 pub struct BenchCase {
     pub id: &'static str,
     pub language: LanguageKind,
+    #[allow(dead_code)]
     pub category: TaskCategory,
     pub prompt: &'static str,
     pub initial_code: &'static str,
     pub hidden_tests: &'static str,
+    #[allow(dead_code)]
     pub airw_rule: Option<&'static str>,
 }
 

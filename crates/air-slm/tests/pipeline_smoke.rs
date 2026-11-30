@@ -229,7 +229,7 @@ fn peak_rss_mb() -> u64 {
                 value.parse::<u64>().ok()
             })
         })
-        .map(|kb| (kb + 1023) / 1024)
+        .map(|kb| kb.div_ceil(1024))
         .unwrap_or(0)
 }
 

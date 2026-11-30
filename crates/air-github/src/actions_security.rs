@@ -20,7 +20,7 @@ use std::io::Write;
 use air_core::ci_diagnostics::{parse_github_actions_log, CiDiagnostic, MAX_LOG_BYTES};
 use flate2::read::DeflateDecoder;
 /// Encodes one URL path segment, including branch names containing slashes.
-use std::io::{Cursor, Read};
+use std::io::Read;
 
 pub const MAX_ACTION_LOG_ARCHIVE_BYTES: usize = 10 * 1024 * 1024;
 
@@ -317,6 +317,7 @@ pub fn create_check_run(
 }
 
 /// Publish a commit status (pending, success, failure, or error).
+#[allow(clippy::too_many_arguments)]
 pub fn create_commit_status(
     client: &GitHubClient,
     owner: &str,
@@ -543,6 +544,7 @@ pub fn delete_code_scanning_analysis(
 
 /// Upload bounded SARIF as gzip plus base64, as required by GitHub's SARIF endpoint.
 /// The caller supplies a full Git ref and commit SHA; the API applies its repository permissions.
+#[allow(clippy::too_many_arguments)]
 pub fn upload_sarif(
     client: &GitHubClient,
     owner: &str,
@@ -1125,7 +1127,7 @@ pub fn fetch_workflow_job_diagnostics(
         match method {
             0 => decoded.extend_from_slice(&compressed[..compressed.len().min(remaining + 1)]),
             8 => {
-                let mut decoder = DeflateDecoder::new(compressed);
+                let decoder = DeflateDecoder::new(compressed);
                 decoder
                     .take((remaining + 1) as u64)
                     .read_to_end(&mut decoded)
