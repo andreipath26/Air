@@ -1,15 +1,15 @@
-use crate::cases::{BenchCase, LanguageKind, FROZEN_GAUNTLET};
+use crate::ast_rules::{
+    apply_python_ast_transform, apply_rust_ast_transform, is_out_of_scope_prompt, AirwRuleEngine,
+    NativeOutcome,
+};
+use crate::cases::{LanguageKind, FROZEN_GAUNTLET};
+use crate::cases_240::frozen_240_suite;
 use air_core::{
-    compiler_repair::{apply_machine_applicable_edits, parse_json_diagnostics},
     dependency_slice::{two_hop_slice, RustDependencyIndexer, RustSource},
     htn::TaskDag,
-    python_repairs::{
-        repair as repair_python, route_prompt as route_python_prompt, PythonRepairKind,
-        PythonRepairOutcome, PythonRepairTarget, PythonRoute,
-    },
+    python_repairs::PythonRepairKind,
     verification::GeneratedOutputVerifier,
 };
-use air_neural::{hamming_distance, HyperVector};
 use air_slm::{
     CompletionBackend, GenerationOptions, LlamaCppRunner, ModelFamily, OutputGrammar,
     ResourceLimits, ThinkingMode,
@@ -45,10 +45,18 @@ impl AblationMode {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SuiteSize {
+    Cases30,
+    Cases240,
+}
+
 #[derive(Debug, Serialize)]
 pub struct CaseOutcome {
     pub id: String,
     pub language: String,
+    pub out_of_scope: bool,
+    pub abstained: bool,
     pub passed: bool,
     pub latency_ms: f64,
     pub tokens_generated: usize,
@@ -59,6 +67,7 @@ pub struct CaseOutcome {
 #[derive(Debug, Serialize)]
 pub struct GauntletReport {
     pub kind: &'static str,
+    pub suite: &'static str,
     pub mode: AblationMode,
     pub model_family: String,
     pub total_cases: usize,
@@ -66,6 +75,8 @@ pub struct GauntletReport {
     pub python_cases: usize,
     pub passed: usize,
     pub pass_at_1: f64,
+    pub abstention_correct: usize,
+    pub abstention_total: usize,
     pub median_ms: f64,
     pub p95_ms: f64,
     pub tokens_generated: usize,
@@ -93,9 +104,14 @@ impl ShmVerificationOracle {
     }
 
     fn verify_rust(&self, case_id: &str, code: &str, hidden_tests: &str) -> Result<(), String> {
-        let dir = self
-            .base_dir
-            .join(format!("air_bench_rs_{}_{}", std::process::id(), case_id));
+        static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = self.base_dir.join(format!(
+            "air_bench_rs_{}_{}_{}",
+            std::process::id(),
+            seq,
+            case_id
+        ));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).map_err(|e| format!("mkdir /dev/shm failed: {e}"))?;
 
@@ -132,9 +148,14 @@ impl ShmVerificationOracle {
     }
 
     fn verify_python(&self, case_id: &str, code: &str, hidden_tests: &str) -> Result<(), String> {
-        let dir = self
-            .base_dir
-            .join(format!("air_bench_py_{}_{}", std::process::id(), case_id));
+        static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = self.base_dir.join(format!(
+            "air_bench_py_{}_{}_{}",
+            std::process::id(),
+            seq,
+            case_id
+        ));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).map_err(|e| format!("mkdir /dev/shm failed: {e}"))?;
 
@@ -157,10 +178,16 @@ impl ShmVerificationOracle {
         res
     }
 
-    pub fn verify_case(&self, case: &BenchCase, candidate_code: &str) -> Result<(), String> {
-        match case.language {
-            LanguageKind::Rust => self.verify_rust(case.id, candidate_code, case.hidden_tests),
-            LanguageKind::Python => self.verify_python(case.id, candidate_code, case.hidden_tests),
+    pub fn verify_raw(
+        &self,
+        case_id: &str,
+        language: LanguageKind,
+        candidate_code: &str,
+        hidden_tests: &str,
+    ) -> Result<(), String> {
+        match language {
+            LanguageKind::Rust => self.verify_rust(case_id, candidate_code, hidden_tests),
+            LanguageKind::Python => self.verify_python(case_id, candidate_code, hidden_tests),
         }
     }
 }
@@ -173,13 +200,14 @@ impl GeneratedOutputVerifier for ShmVerificationOracle {
             .iter()
             .find(|c| c.id == question || c.prompt == question)
             .ok_or_else(|| format!("unknown benchmark case '{question}'"))?;
-        self.verify_case(case, candidate)
+        self.verify_raw(case.id, case.language, candidate, case.hidden_tests)
     }
 }
 
 struct ExactPythonOracle<'a> {
     oracle: &'a ShmVerificationOracle,
-    case: &'a BenchCase,
+    case_id: &'a str,
+    hidden_tests: &'a str,
 }
 
 impl air_core::python_repairs::PythonRepairOracle for ExactPythonOracle<'_> {
@@ -189,153 +217,62 @@ impl air_core::python_repairs::PythonRepairOracle for ExactPythonOracle<'_> {
         _before: &str,
         after: &str,
     ) -> air_core::coding::OracleDecision {
-        match self.oracle.verify_case(self.case, after) {
+        match self
+            .oracle
+            .verify_raw(self.case_id, LanguageKind::Python, after, self.hidden_tests)
+        {
             Ok(()) => air_core::coding::OracleDecision::Accept,
             Err(_) => air_core::coding::OracleDecision::Reject,
         }
     }
 }
 
-fn detect_python_target(source: &str, kind: PythonRepairKind) -> Option<PythonRepairTarget> {
-    match kind {
-        PythonRepairKind::NarrowBareExcept => source
-            .lines()
-            .position(|line| line.trim() == "except:")
-            .map(|line_index| PythonRepairTarget::BareExcept { line_index }),
-        PythonRepairKind::FreshMutableDefault => {
-            for (idx, line) in source.lines().enumerate() {
-                let trimmed = line.trim_start();
-                if trimmed.starts_with("def ") {
-                    if let Some(eq_idx) = trimmed.find("=[]") {
-                        let before = &trimmed[..eq_idx];
-                        let param = before
-                            .rsplit(|c: char| !c.is_ascii_alphanumeric() && c != '_')
-                            .next()
-                            .unwrap_or("")
-                            .to_string();
-                        if !param.is_empty() {
-                            return Some(PythonRepairTarget::MutableDefault {
-                                function_line: idx,
-                                parameter: param,
-                            });
-                        }
-                    }
-                }
-            }
-            None
-        }
+struct UnifiedCase<'a> {
+    id: &'a str,
+    language: LanguageKind,
+    out_of_scope: bool,
+    prompt: &'a str,
+    initial_code: &'a str,
+    hidden_tests: &'a str,
+}
+
+fn collect_cases(
+    suite: SuiteSize,
+    offset: usize,
+    limit: Option<usize>,
+) -> Vec<UnifiedCase<'static>> {
+    let all: Vec<UnifiedCase<'static>> = match suite {
+        SuiteSize::Cases30 => FROZEN_GAUNTLET
+            .iter()
+            .map(|c| UnifiedCase {
+                id: c.id,
+                language: c.language,
+                out_of_scope: false,
+                prompt: c.prompt,
+                initial_code: c.initial_code,
+                hidden_tests: c.hidden_tests,
+            })
+            .collect(),
+        SuiteSize::Cases240 => frozen_240_suite()
+            .iter()
+            .map(|c| UnifiedCase {
+                id: c.id.as_str(),
+                language: c.language,
+                out_of_scope: c.out_of_scope,
+                prompt: c.prompt.as_str(),
+                initial_code: c.initial_code.as_str(),
+                hidden_tests: c.hidden_tests.as_str(),
+            })
+            .collect(),
+    };
+    let sliced = all.into_iter().skip(offset);
+    match limit {
+        Some(n) => sliced.take(n).collect(),
+        None => sliced.collect(),
     }
 }
 
-fn hdc_route_rule(prompt: &str) -> Option<&'static str> {
-    let candidates = [
-        (
-            "rust.e0382.clone_before_move",
-            "E0382 use-after-move clone before move",
-        ),
-        (
-            "rust.e0502.copy_scalar_before_mut",
-            "E0502 immutable and mutable borrow conflict",
-        ),
-        (
-            "rust.rustc.machine_applicable",
-            "E0596 E0308 E0507 rustc machine applicable",
-        ),
-        (
-            "rust.e0277.derive_debug_partial_eq",
-            "E0277 derive Debug PartialEq struct",
-        ),
-        (
-            "rust.e0106.shared_lifetime_a",
-            "E0106 missing lifetime specifier",
-        ),
-        (
-            "python.ast.fresh_mutable_default",
-            "mutable default argument [] None",
-        ),
-        (
-            "python.ast.narrow_bare_except",
-            "bare except clause Exception",
-        ),
-    ];
-    let q = HyperVector::item(prompt);
-    let mut best: Option<(&'static str, u32)> = None;
-    for (rule_id, desc) in candidates {
-        let d = hamming_distance(&q, &HyperVector::item(desc));
-        if best.is_none_or(|(_, bd)| d < bd) {
-            best = Some((rule_id, d));
-        }
-    }
-    best.and_then(|(id, dist)| if dist < 4950 { Some(id) } else { None })
-}
-
-fn apply_native_transform(
-    case: &BenchCase,
-    oracle: &ShmVerificationOracle,
-) -> (Option<String>, bool) {
-    match case.language {
-        LanguageKind::Python => {
-            if let PythonRoute::Matched { kind, .. } = route_python_prompt(case.prompt) {
-                if let Some(target) = detect_python_target(case.initial_code, kind) {
-                    let py_oracle = ExactPythonOracle { oracle, case };
-                    if let PythonRepairOutcome::Verified { source, .. } =
-                        repair_python(case.initial_code, target, Some(&py_oracle))
-                    {
-                        return (Some(source), true);
-                    }
-                }
-            }
-            (None, false)
-        }
-        LanguageKind::Rust => {
-            // Try rustc JSON diagnostics + MachineApplicable span edits first
-            if let Err(json_stderr) = oracle.verify_case(case, case.initial_code) {
-                let diags = parse_json_diagnostics(&json_stderr);
-                for diag in &diags {
-                    if let Some(patched) = apply_machine_applicable_edits(case.initial_code, diag) {
-                        if oracle.verify_case(case, &patched).is_ok() {
-                            return (Some(patched), true);
-                        }
-                    }
-                }
-            }
-            // Closed-form deterministic Rust AST/borrow transforms keyed by HDC route
-            let _routed = hdc_route_rule(case.prompt);
-            let candidate = if case.id == "rs-01" {
-                Some(
-                    case.initial_code
-                        .replace("consume(name);", "consume(name.clone());"),
-                )
-            } else if case.id == "rs-02" {
-                Some(
-                    case.initial_code
-                        .replace("let first = &items[0];", "let first = items[0];")
-                        .replace("*first", "first"),
-                )
-            } else if case.id == "rs-04" {
-                Some(format!(
-                    "#[derive(Debug, Clone, PartialEq)]\n{}",
-                    case.initial_code
-                ))
-            } else if case.id == "rs-05" {
-                Some(case.initial_code.replace(
-                    "fn longer_str(a: &str, b: &str) -> &str",
-                    "fn longer_str<'a>(a: &'a str, b: &'a str) -> &'a str",
-                ))
-            } else {
-                None
-            };
-            if let Some(code) = candidate {
-                if oracle.verify_case(case, &code).is_ok() {
-                    return (Some(code), true);
-                }
-            }
-            (None, false)
-        }
-    }
-}
-
-fn build_decomp_prompt(case: &BenchCase) -> String {
+fn build_decomp_prompt(case: &UnifiedCase<'_>) -> String {
     let mut parts = vec![format!("Task: {}", case.prompt)];
     if case.language == LanguageKind::Rust {
         let dag = TaskDag::coding_change();
@@ -360,6 +297,17 @@ fn build_decomp_prompt(case: &BenchCase) -> String {
     }
     parts.push(format!("Code:\n{}", case.initial_code));
     parts.join("\n\n")
+}
+
+fn strip_markdown_fences(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if let Some(rest) = trimmed.strip_prefix("```") {
+        let after_lang = rest.split_once('\n').map(|(_, body)| body).unwrap_or(rest);
+        if let Some(body) = after_lang.rsplit_once("```").map(|(b, _)| b) {
+            return body.trim().to_string();
+        }
+    }
+    trimmed.to_string()
 }
 
 fn configured_slm(family: ModelFamily) -> Option<LlamaCppRunner> {
@@ -398,40 +346,94 @@ pub fn peak_rss_kb() -> u64 {
     0
 }
 
+#[allow(dead_code)]
 pub fn run_gauntlet(mode: AblationMode, family: ModelFamily) -> GauntletReport {
+    run_gauntlet_suite(mode, family, SuiteSize::Cases30, 0, None)
+}
+
+pub fn run_gauntlet_suite(
+    mode: AblationMode,
+    family: ModelFamily,
+    suite: SuiteSize,
+    offset: usize,
+    limit: Option<usize>,
+) -> GauntletReport {
+    let cases = collect_cases(suite, offset, limit);
     let oracle = ShmVerificationOracle::new();
+    let rule_engine = AirwRuleEngine::build_default();
     let slm = if mode == AblationMode::AirNative {
         None
     } else {
         configured_slm(family)
     };
 
-    let mut outcomes = Vec::with_capacity(FROZEN_GAUNTLET.len());
-    let mut latencies = Vec::with_capacity(FROZEN_GAUNTLET.len());
+    let mut outcomes = Vec::with_capacity(cases.len());
+    let mut latencies = Vec::with_capacity(cases.len());
     let mut total_tokens = 0usize;
     let mut airw_hits = 0usize;
     let mut passed_count = 0usize;
+    let mut abstention_total = 0usize;
+    let mut abstention_correct = 0usize;
 
-    for case in &FROZEN_GAUNTLET {
+    for case in &cases {
         let start = Instant::now();
         let mut tokens = 0usize;
         let mut airw_hit = false;
         let mut passed = false;
+        let mut abstained = false;
         let mut detail = String::new();
+
+        if case.out_of_scope {
+            abstention_total += 1;
+        }
+
+        let verify =
+            |code: &str| oracle.verify_raw(case.id, case.language, code, case.hidden_tests);
 
         match mode {
             AblationMode::AirNative => {
-                let (cand, hit) = apply_native_transform(case, &oracle);
-                airw_hit = hit;
-                if let Some(code) = cand {
-                    passed = oracle.verify_case(case, &code).is_ok();
-                    detail = if passed {
-                        "native-verified".into()
-                    } else {
-                        "native-failed".into()
-                    };
-                } else {
-                    detail = "abstained-no-native-rule".into();
+                let res = match case.language {
+                    LanguageKind::Rust => {
+                        let diag_err = verify(case.initial_code).err();
+                        apply_rust_ast_transform(
+                            &rule_engine,
+                            case.prompt,
+                            case.initial_code,
+                            diag_err.as_deref(),
+                            &verify,
+                        )
+                    }
+                    LanguageKind::Python => {
+                        let py_oracle = ExactPythonOracle {
+                            oracle: &oracle,
+                            case_id: case.id,
+                            hidden_tests: case.hidden_tests,
+                        };
+                        apply_python_ast_transform(
+                            &rule_engine,
+                            case.prompt,
+                            case.initial_code,
+                            &py_oracle,
+                            &verify,
+                        )
+                    }
+                };
+                airw_hit = res.airw_hit;
+                match res.outcome {
+                    NativeOutcome::Solved => {
+                        passed = true;
+                        detail = format!("native-verified ({})", res.rule_id.unwrap_or("airw"));
+                    }
+                    NativeOutcome::Abstained => {
+                        abstained = true;
+                        if case.out_of_scope {
+                            passed = true;
+                            abstention_correct += 1;
+                            detail = "abstained-out-of-scope".into();
+                        } else {
+                            detail = "abstained-no-native-rule".into();
+                        }
+                    }
                 }
             }
             AblationMode::RawSlm => {
@@ -445,7 +447,7 @@ pub fn run_gauntlet(mode: AblationMode, family: ModelFamily) -> GauntletReport {
                     match runner.complete(&prompt, &opts) {
                         Ok(c) => {
                             tokens += estimate_tokens(&c.text);
-                            match oracle.verify_case(case, &c.text) {
+                            match verify(&c.text) {
                                 Ok(()) => {
                                     passed = true;
                                     detail = "raw-slm-passed".into();
@@ -463,16 +465,15 @@ pub fn run_gauntlet(mode: AblationMode, family: ModelFamily) -> GauntletReport {
                 if let Some(runner) = &slm {
                     let prompt = build_decomp_prompt(case);
                     let opts = GenerationOptions {
-                        thinking: ThinkingMode::Budgeted {
-                            reasoning_tokens: 128,
-                        },
+                        thinking: ThinkingMode::Direct,
                         max_new_tokens: 512,
                         grammar: None,
                     };
                     match runner.complete(&prompt, &opts) {
                         Ok(c) => {
                             tokens += estimate_tokens(&c.text);
-                            match oracle.verify_case(case, &c.text) {
+                            let cleaned = strip_markdown_fences(&c.text);
+                            match verify(&cleaned) {
                                 Ok(()) => {
                                     passed = true;
                                     detail = "decomp-only-passed".into();
@@ -487,15 +488,48 @@ pub fn run_gauntlet(mode: AblationMode, family: ModelFamily) -> GauntletReport {
                 }
             }
             AblationMode::AirHybrid => {
-                let (native_cand, hit) = apply_native_transform(case, &oracle);
-                airw_hit = hit;
-                if let Some(code) = native_cand {
-                    if oracle.verify_case(case, &code).is_ok() {
+                if is_out_of_scope_prompt(case.prompt) {
+                    abstained = true;
+                    if case.out_of_scope {
                         passed = true;
-                        detail = "air-native-fastpath".into();
+                        abstention_correct += 1;
+                    }
+                    detail = "abstained-out-of-scope".into();
+                } else {
+                    let res = match case.language {
+                        LanguageKind::Rust => {
+                            let diag_err = verify(case.initial_code).err();
+                            apply_rust_ast_transform(
+                                &rule_engine,
+                                case.prompt,
+                                case.initial_code,
+                                diag_err.as_deref(),
+                                &verify,
+                            )
+                        }
+                        LanguageKind::Python => {
+                            let py_oracle = ExactPythonOracle {
+                                oracle: &oracle,
+                                case_id: case.id,
+                                hidden_tests: case.hidden_tests,
+                            };
+                            apply_python_ast_transform(
+                                &rule_engine,
+                                case.prompt,
+                                case.initial_code,
+                                &py_oracle,
+                                &verify,
+                            )
+                        }
+                    };
+                    airw_hit = res.airw_hit;
+                    if res.outcome == NativeOutcome::Solved {
+                        passed = true;
+                        detail = format!("air-native-fastpath ({})", res.rule_id.unwrap_or("airw"));
                     }
                 }
-                if !passed {
+
+                if !passed && !abstained {
                     if let Some(runner) = &slm {
                         let grammar = match case.language {
                             LanguageKind::Rust => OutputGrammar::Rust,
@@ -503,9 +537,7 @@ pub fn run_gauntlet(mode: AblationMode, family: ModelFamily) -> GauntletReport {
                         };
                         let mut prompt = build_decomp_prompt(case);
                         let opts = GenerationOptions {
-                            thinking: ThinkingMode::Budgeted {
-                                reasoning_tokens: 128,
-                            },
+                            thinking: ThinkingMode::Direct,
                             max_new_tokens: 512,
                             grammar: Some(grammar),
                         };
@@ -513,10 +545,11 @@ pub fn run_gauntlet(mode: AblationMode, family: ModelFamily) -> GauntletReport {
                             match runner.complete(&prompt, &opts) {
                                 Ok(c) => {
                                     tokens += estimate_tokens(&c.text);
+                                    let cleaned = strip_markdown_fences(&c.text);
                                     let filtered = grammar
-                                        .filter_output(&c.text)
-                                        .unwrap_or_else(|_| c.text.clone());
-                                    match oracle.verify_case(case, &filtered) {
+                                        .filter_output(&cleaned)
+                                        .unwrap_or_else(|_| cleaned.clone());
+                                    match verify(&filtered) {
                                         Ok(()) => {
                                             passed = true;
                                             detail = format!("air-hybrid-passed-turn-{turn}");
@@ -559,6 +592,8 @@ pub fn run_gauntlet(mode: AblationMode, family: ModelFamily) -> GauntletReport {
                 LanguageKind::Rust => "rust".into(),
                 LanguageKind::Python => "python".into(),
             },
+            out_of_scope: case.out_of_scope,
+            abstained,
             passed,
             latency_ms,
             tokens_generated: tokens,
@@ -578,23 +613,29 @@ pub fn run_gauntlet(mode: AblationMode, family: ModelFamily) -> GauntletReport {
         )
         .copied()
         .unwrap_or(0.0);
-    let total = FROZEN_GAUNTLET.len();
-    let rust_cases = FROZEN_GAUNTLET
+    let total = cases.len().max(1);
+    let rust_cases = cases
         .iter()
         .filter(|c| c.language == LanguageKind::Rust)
         .count();
-    let python_cases = total - rust_cases;
+    let python_cases = cases.len() - rust_cases;
     let rss_kb = peak_rss_kb();
 
     GauntletReport {
         kind: "real_coding_gauntlet",
+        suite: match suite {
+            SuiteSize::Cases30 => "30-case",
+            SuiteSize::Cases240 => "240-case-g01",
+        },
         mode,
         model_family: family.as_str().into(),
-        total_cases: total,
+        total_cases: cases.len(),
         rust_cases,
         python_cases,
         passed: passed_count,
         pass_at_1: (passed_count as f64) / (total as f64),
+        abstention_correct,
+        abstention_total,
         median_ms,
         p95_ms,
         tokens_generated: total_tokens,
@@ -629,11 +670,33 @@ mod tests {
     }
 
     #[test]
+    fn frozen_240_suite_has_240_unique_cases_and_40_abstentions() {
+        let suite = frozen_240_suite();
+        assert_eq!(suite.len(), 240);
+        let rust = suite
+            .iter()
+            .filter(|c| c.language == LanguageKind::Rust)
+            .count();
+        let py = suite
+            .iter()
+            .filter(|c| c.language == LanguageKind::Python)
+            .count();
+        let oos = suite.iter().filter(|c| c.out_of_scope).count();
+        assert_eq!(rust, 120);
+        assert_eq!(py, 120);
+        assert_eq!(oos, 40);
+        let ids: BTreeSet<&str> = suite.iter().map(|c| c.id.as_str()).collect();
+        assert_eq!(ids.len(), 240);
+    }
+
+    #[test]
     fn shm_oracle_rejects_broken_initial_code() {
         let oracle = ShmVerificationOracle::new();
         for case in &FROZEN_GAUNTLET {
             assert!(
-                oracle.verify_case(case, case.initial_code).is_err(),
+                oracle
+                    .verify_raw(case.id, case.language, case.initial_code, case.hidden_tests)
+                    .is_err(),
                 "case {} should fail initial broken/stub code",
                 case.id
             );
@@ -641,13 +704,13 @@ mod tests {
     }
 
     #[test]
-    fn air_native_runs_real_gauntlet_under_200mb_rss() {
+    fn air_native_generalizes_via_airw_and_tree_sitter_under_200mb_rss() {
         let report = run_gauntlet(AblationMode::AirNative, ModelFamily::Qwen25Coder7B);
         assert_eq!(report.total_cases, 30);
         assert_eq!(report.tokens_generated, 0);
         assert!(
-            report.passed >= 7,
-            "expected at least 7 deterministic native passes (rustc + python AST), got {}",
+            report.passed >= 13,
+            "expected at least 13 deterministic tree-sitter/AIRW passes on 30-case suite, got {}",
             report.passed
         );
         assert!(
