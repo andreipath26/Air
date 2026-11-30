@@ -6,12 +6,14 @@
 //! DeterministicMock checks; it performs no model inference and is not a model benchmark.
 
 use air_core::coding::{
-    CodingReducer, CodingRequest, ConceptKind, OracleDecision, RankedCandidate,
-    ReductionRule, Resolution, TypedConcept, VerificationOracle,
+    CodingReducer, CodingRequest, ConceptKind, OracleDecision, RankedCandidate, ReductionRule,
+    Resolution, TypedConcept, VerificationOracle,
 };
-use air_slm::routing::{route_fuzzy, route_prompt, EscalationReason, FuzzyRoute, RouteDecision};
-use air_slm::{route_and_run_verified, DeterministicMock, GenerationOptions, RoutedAnswer, ThinkingMode};
 use air_core::verification::GeneratedOutputVerifier;
+use air_slm::routing::{route_fuzzy, route_prompt, EscalationReason, FuzzyRoute, RouteDecision};
+use air_slm::{
+    route_and_run_verified, DeterministicMock, GenerationOptions, RoutedAnswer, ThinkingMode,
+};
 use air_weights::{ArchiveBuilder, ArchiveReader};
 use std::fs;
 use std::path::PathBuf;
@@ -131,7 +133,9 @@ fn archive() -> ArchiveReader {
             .add_section(case.section, "rust-source", case.source.as_bytes())
             .expect("add static Rust snippet");
     }
-    let bytes = builder.finish().expect("build deterministic AIRW smoke archive");
+    let bytes = builder
+        .finish()
+        .expect("build deterministic AIRW smoke archive");
     let path = temp_path("pipeline-smoke", "airw");
     fs::write(&path, bytes).expect("write generated AIRW archive");
     let reader = ArchiveReader::open(&path).expect("mmap generated AIRW archive");
@@ -158,7 +162,9 @@ impl VerificationOracle for ExactArtifact {
         candidate: &RankedCandidate,
         artifact: &[u8],
     ) -> OracleDecision {
-        let expected_id_matches = request.concepts().next()
+        let expected_id_matches = request
+            .concepts()
+            .next()
             .is_some_and(|concept| concept.value == format!("case.{}", self.0));
         if expected_id_matches && candidate.id == self.0 {
             let expected = CHALLENGES.iter().find(|case| case.id == self.0).unwrap();
@@ -169,7 +175,6 @@ impl VerificationOracle for ExactArtifact {
         OracleDecision::Reject
     }
 }
-
 
 struct ExactGeneratedOutput(&'static str);
 impl GeneratedOutputVerifier for ExactGeneratedOutput {
@@ -250,7 +255,12 @@ fn run_case(id: &str) {
     let (routed_prompt, thinking) = if current_mode == "dual" {
         assert_eq!(route_fuzzy(case.prompt), case.route, "fuzzy route for {id}");
         if position % 2 == 0 {
-            (format!("deep {}", case.prompt), ThinkingMode::Budgeted { reasoning_tokens: 64 })
+            (
+                format!("deep {}", case.prompt),
+                ThinkingMode::Budgeted {
+                    reasoning_tokens: 64,
+                },
+            )
         } else {
             (format!("! {}", case.prompt), ThinkingMode::Direct)
         }
@@ -260,12 +270,18 @@ fn run_case(id: &str) {
     if current_mode == "dual" {
         assert!(matches!(
             route_prompt(&routed_prompt, 0.99, 0.5),
-            RouteDecision::EscalateToSlm { reason: EscalationReason::ExplicitTrigger }
+            RouteDecision::EscalateToSlm {
+                reason: EscalationReason::ExplicitTrigger
+            }
         ));
     }
     let backend = DeterministicMock::new(case.source);
     let verifier = ExactGeneratedOutput(case.source);
-    let options = GenerationOptions { thinking, max_new_tokens: 512, grammar: None };
+    let options = GenerationOptions {
+        thinking,
+        max_new_tokens: 512,
+        grammar: None,
+    };
     let routed = route_and_run_verified(
         &backend,
         &verifier,
@@ -274,7 +290,8 @@ fn run_case(id: &str) {
         0.5,
         &options,
         || Ok(case.source.to_owned()),
-    ).unwrap_or_else(|error| panic!("AIR route/verification failed for {id}: {error}"));
+    )
+    .unwrap_or_else(|error| panic!("AIR route/verification failed for {id}: {error}"));
     match (current_mode, routed) {
         ("neuro", RoutedAnswer::NeuroSymbolic { output }) => assert_eq!(output, case.source),
         ("dual", RoutedAnswer::VerifiedSlm { output, elapsed }) => {
@@ -285,7 +302,11 @@ fn run_case(id: &str) {
     }
 
     match reducer.resolve(&request, &reader, Some(&ExactArtifact(case.id)), 4) {
-        Resolution::Verified { candidate, artifact, considered } => {
+        Resolution::Verified {
+            candidate,
+            artifact,
+            considered,
+        } => {
             assert_eq!(candidate.id, case.id);
             assert_eq!(artifact, case.source.as_bytes());
             assert_eq!(considered, 1);
@@ -326,12 +347,36 @@ challenge_test!(rust_case_iterator, "iterator");
 #[test]
 fn fuzzy_routing_six_of_six() {
     let examples = [
-        ("borrow a Rust String without moving it", FuzzyRoute::RustOwnership, "ownership"),
-        ("add a lifetime to return a borrowed value", FuzzyRoute::RustLifetime, "lifetime"),
-        ("implement a generic trait for a type", FuzzyRoute::TraitGeneric, "trait_generic"),
-        ("write an async function and spawn concurrent tasks", FuzzyRoute::AsyncConcurrency, "async_concurrency"),
-        ("propagate a parse error with Result and ?", FuzzyRoute::ErrorHandling, "error_handling"),
-        ("write a macro and handle iterator edge cases", FuzzyRoute::MacroIterator, "macro_iterator"),
+        (
+            "borrow a Rust String without moving it",
+            FuzzyRoute::RustOwnership,
+            "ownership",
+        ),
+        (
+            "add a lifetime to return a borrowed value",
+            FuzzyRoute::RustLifetime,
+            "lifetime",
+        ),
+        (
+            "implement a generic trait for a type",
+            FuzzyRoute::TraitGeneric,
+            "trait_generic",
+        ),
+        (
+            "write an async function and spawn concurrent tasks",
+            FuzzyRoute::AsyncConcurrency,
+            "async_concurrency",
+        ),
+        (
+            "propagate a parse error with Result and ?",
+            FuzzyRoute::ErrorHandling,
+            "error_handling",
+        ),
+        (
+            "write a macro and handle iterator edge cases",
+            FuzzyRoute::MacroIterator,
+            "macro_iterator",
+        ),
     ];
     for (prompt, expected, case) in examples {
         assert_eq!(route_fuzzy(prompt), expected, "fuzzy route {case}");
@@ -351,11 +396,15 @@ fn deep_and_bang_triggers_are_explicit_in_dual_mode() {
         "dual" => {
             assert!(matches!(
                 route_prompt("deep explain ownership", 0.99, 0.5),
-                RouteDecision::EscalateToSlm { reason: EscalationReason::ExplicitTrigger }
+                RouteDecision::EscalateToSlm {
+                    reason: EscalationReason::ExplicitTrigger
+                }
             ));
             assert!(matches!(
                 route_prompt("! explain ownership", 0.99, 0.5),
-                RouteDecision::EscalateToSlm { reason: EscalationReason::ExplicitTrigger }
+                RouteDecision::EscalateToSlm {
+                    reason: EscalationReason::ExplicitTrigger
+                }
             ));
         }
         _ => unreachable!(),

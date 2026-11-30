@@ -21,7 +21,17 @@ mod integration_tests {
         let input = HyperVector::item("rust borrow repair");
         let mut router = PackedTernaryRouter::new(HYPERVECTOR_BITS, 2, 1).unwrap();
         for bit in 0..HYPERVECTOR_BITS {
-            router.set_weight(0, bit, if input.bit(bit) { Ternary::Positive } else { Ternary::Negative }).unwrap();
+            router
+                .set_weight(
+                    0,
+                    bit,
+                    if input.bit(bit) {
+                        Ternary::Positive
+                    } else {
+                        Ternary::Negative
+                    },
+                )
+                .unwrap();
             router.set_weight(1, bit, Ternary::Zero).unwrap();
         }
         let scores = router.top_k(&input, 2);
@@ -37,4 +47,6 @@ pub use ambiguity::{
 };
 
 pub mod github_route;
-pub use github_route::{route_github_domain, route_languages, GithubDomain, Language, RouteCandidate};
+pub use github_route::{
+    route_github_domain, route_languages, GithubDomain, Language, RouteCandidate,
+};

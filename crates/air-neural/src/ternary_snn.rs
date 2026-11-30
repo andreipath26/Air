@@ -4,7 +4,11 @@
 use crate::hdc::{HyperVector, HYPERVECTOR_BITS};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Ternary { Zero, Negative, Positive }
+pub enum Ternary {
+    Zero,
+    Negative,
+    Positive,
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct RouteScore {
@@ -38,20 +42,38 @@ impl PackedTernaryRouter {
         if input_bits == 0 || outputs == 0 || input_bits != HYPERVECTOR_BITS {
             return Err(RouterError::InvalidDimensions);
         }
-        let parameter_count = input_bits.checked_mul(outputs).ok_or(RouterError::InvalidDimensions)?;
-        Ok(Self { input_bits, outputs, threshold, packed: vec![0; parameter_count.div_ceil(4)] })
+        let parameter_count = input_bits
+            .checked_mul(outputs)
+            .ok_or(RouterError::InvalidDimensions)?;
+        Ok(Self {
+            input_bits,
+            outputs,
+            threshold,
+            packed: vec![0; parameter_count.div_ceil(4)],
+        })
     }
 
-    pub fn input_bits(&self) -> usize { self.input_bits }
-    pub fn outputs(&self) -> usize { self.outputs }
-    pub fn packed_bytes(&self) -> usize { self.packed.len() }
+    pub fn input_bits(&self) -> usize {
+        self.input_bits
+    }
+    pub fn outputs(&self) -> usize {
+        self.outputs
+    }
+    pub fn packed_bytes(&self) -> usize {
+        self.packed.len()
+    }
 
     pub fn weight(&self, output: usize, input: usize) -> Result<Ternary, RouterError> {
         let index = self.flat_index(output, input)?;
         Ok(self.get_flat(index))
     }
 
-    pub fn set_weight(&mut self, output: usize, input: usize, weight: Ternary) -> Result<(), RouterError> {
+    pub fn set_weight(
+        &mut self,
+        output: usize,
+        input: usize,
+        weight: Ternary,
+    ) -> Result<(), RouterError> {
         let index = self.flat_index(output, input)?;
         self.set_flat(index, weight);
         Ok(())
@@ -66,14 +88,17 @@ impl PackedTernaryRouter {
             let base = output * self.input_bits;
             for (word_index, input_word) in input.0.iter().copied().enumerate() {
                 let feature_start = word_index * 64;
-                if feature_start >= self.input_bits { break; }
+                if feature_start >= self.input_bits {
+                    break;
+                }
                 let feature_count = (self.input_bits - feature_start).min(64);
                 let packed_start = (base + feature_start) / 4;
                 let byte_count = feature_count / 4;
                 let mut weights = 0u128;
                 if byte_count == 16 {
                     let bytes: [u8; 16] = self.packed[packed_start..packed_start + 16]
-                        .try_into().expect("packed 64-feature block");
+                        .try_into()
+                        .expect("packed 64-feature block");
                     weights = u128::from_le_bytes(bytes);
                 } else {
                     for offset in 0..byte_count {
@@ -89,12 +114,16 @@ impl PackedTernaryRouter {
                 let positive = (weights >> 1) & lane_mask;
                 let negative = weights & lane_mask;
                 let x = spread_to_even_bits(input_word) & used_mask;
-                let matches = (positive & x).count_ones()
-                    + (negative & (!x & lane_mask)).count_ones();
+                let matches =
+                    (positive & x).count_ones() + (negative & (!x & lane_mask)).count_ones();
                 let active = (positive | negative).count_ones();
                 sum += (2 * matches as i32) - active as i32;
             }
-            scores.push(RouteScore { output, score: sum, fired: sum >= self.threshold });
+            scores.push(RouteScore {
+                output,
+                score: sum,
+                fired: sum >= self.threshold,
+            });
         }
         scores
     }
@@ -111,16 +140,27 @@ impl PackedTernaryRouter {
         inputs: &[HyperVector],
         max_workers: usize,
     ) -> Result<Vec<Vec<RouteScore>>, RouterError> {
-        if max_workers == 0 { return Err(RouterError::InvalidDimensions); }
-        if inputs.is_empty() { return Ok(Vec::new()); }
+        if max_workers == 0 {
+            return Err(RouterError::InvalidDimensions);
+        }
+        if inputs.is_empty() {
+            return Ok(Vec::new());
+        }
         let workers = max_workers.min(inputs.len());
-        if workers == 1 { return Ok(self.score_batch(inputs)); }
+        if workers == 1 {
+            return Ok(self.score_batch(inputs));
+        }
         let chunk_size = inputs.len().div_ceil(workers);
         std::thread::scope(|scope| {
             let mut handles = Vec::with_capacity(workers);
             for chunk in inputs.chunks(chunk_size) {
                 let handle = std::thread::Builder::new()
-                    .spawn_scoped(scope, move || chunk.iter().map(|input| self.score(input)).collect::<Vec<_>>())
+                    .spawn_scoped(scope, move || {
+                        chunk
+                            .iter()
+                            .map(|input| self.score(input))
+                            .collect::<Vec<_>>()
+                    })
                     .map_err(|_| RouterError::ThreadSpawnFailed)?;
                 handles.push(handle);
             }
@@ -151,7 +191,9 @@ impl PackedTernaryRouter {
         if expected >= self.outputs || predicted >= self.outputs {
             return Err(RouterError::InvalidFeedbackClass);
         }
-        if expected == predicted { return Ok(()); }
+        if expected == predicted {
+            return Ok(());
+        }
         for input_index in 0..self.input_bits {
             let x = if input.bit(input_index) { 1 } else { -1 };
             self.adjust(expected, input_index, x)?;
@@ -171,8 +213,12 @@ impl PackedTernaryRouter {
     }
 
     fn flat_index(&self, output: usize, input: usize) -> Result<usize, RouterError> {
-        if output >= self.outputs { return Err(RouterError::OutputOutOfRange); }
-        if input >= self.input_bits { return Err(RouterError::InputOutOfRange); }
+        if output >= self.outputs {
+            return Err(RouterError::OutputOutOfRange);
+        }
+        if input >= self.input_bits {
+            return Err(RouterError::InputOutOfRange);
+        }
         Ok(output * self.input_bits + input)
     }
 
@@ -188,7 +234,11 @@ impl PackedTernaryRouter {
     fn set_flat(&mut self, index: usize, value: Ternary) {
         let shift = (index % 4) * 2;
         let mask = 0b11 << shift;
-        let encoded = match value { Ternary::Zero => 0b00, Ternary::Negative => 0b01, Ternary::Positive => 0b10 };
+        let encoded = match value {
+            Ternary::Zero => 0b00,
+            Ternary::Negative => 0b01,
+            Ternary::Positive => 0b10,
+        };
         self.packed[index / 4] = (self.packed[index / 4] & !mask) | (encoded << shift);
     }
 }
@@ -208,7 +258,8 @@ fn spread_to_even_bits(value: u64) -> u128 {
 mod tests {
     use super::*;
 
-    #[test] fn packs_and_unpacks_ternary_parameters() {
+    #[test]
+    fn packs_and_unpacks_ternary_parameters() {
         let mut router = PackedTernaryRouter::new(HYPERVECTOR_BITS, 1, 0).unwrap();
         router.set_weight(0, 0, Ternary::Negative).unwrap();
         router.set_weight(0, 1, Ternary::Zero).unwrap();
@@ -218,7 +269,8 @@ mod tests {
         assert_eq!(router.weight(0, 2), Ok(Ternary::Positive));
         assert_eq!(router.packed_bytes(), HYPERVECTOR_BITS.div_ceil(4));
     }
-    #[test] fn score_and_spike_threshold_are_integer_only() {
+    #[test]
+    fn score_and_spike_threshold_are_integer_only() {
         let mut input = HyperVector::zero();
         input.set_bit(0, true);
         let mut router = PackedTernaryRouter::new(HYPERVECTOR_BITS, 2, 1).unwrap();
@@ -230,12 +282,17 @@ mod tests {
         assert_eq!(scores[1].score, -1);
         assert!(!scores[1].fired);
     }
-    #[test] fn top_k_is_ranked_and_deterministic_on_ties() {
+    #[test]
+    fn top_k_is_ranked_and_deterministic_on_ties() {
         let router = PackedTernaryRouter::new(HYPERVECTOR_BITS, 3, 0).unwrap();
         let ranked = router.top_k(&HyperVector::zero(), 2);
-        assert_eq!(ranked.iter().map(|s| s.output).collect::<Vec<_>>(), vec![0, 1]);
+        assert_eq!(
+            ranked.iter().map(|s| s.output).collect::<Vec<_>>(),
+            vec![0, 1]
+        );
     }
-    #[test] fn feedback_update_remains_ternary_and_changes_scores() {
+    #[test]
+    fn feedback_update_remains_ternary_and_changes_scores() {
         let mut input = HyperVector::zero();
         input.set_bit(4, true);
         let mut router = PackedTernaryRouter::new(HYPERVECTOR_BITS, 2, 1).unwrap();
@@ -247,7 +304,8 @@ mod tests {
         assert_eq!(scores[1].score, -(HYPERVECTOR_BITS as i32));
     }
 
-    #[test] fn packed_scores_match_reference_bitwise_dot() {
+    #[test]
+    fn packed_scores_match_reference_bitwise_dot() {
         let mut router = PackedTernaryRouter::new(HYPERVECTOR_BITS, 2, 3).unwrap();
         let input = HyperVector::from_seed(123);
         for bit in 0..HYPERVECTOR_BITS {
@@ -273,20 +331,31 @@ mod tests {
         }
     }
 
-    #[test] fn bounded_parallel_batch_matches_sequential_order() {
+    #[test]
+    fn bounded_parallel_batch_matches_sequential_order() {
         let inputs: Vec<_> = (0..8).map(|seed| HyperVector::from_seed(seed)).collect();
         let router = PackedTernaryRouter::new(HYPERVECTOR_BITS, 4, 10).unwrap();
         let sequential = router.score_batch(&inputs);
         let parallel = router.score_batch_parallel(&inputs, 3).unwrap();
         assert_eq!(parallel, sequential);
         assert!(router.score_batch_parallel(&[], 2).unwrap().is_empty());
-        assert_eq!(router.score_batch_parallel(&inputs, 0), Err(RouterError::InvalidDimensions));
+        assert_eq!(
+            router.score_batch_parallel(&inputs, 0),
+            Err(RouterError::InvalidDimensions)
+        );
     }
 
-    #[test] fn dimensions_and_indices_are_checked() {
-        assert_eq!(PackedTernaryRouter::new(12, 2, 0), Err(RouterError::InvalidDimensions));
+    #[test]
+    fn dimensions_and_indices_are_checked() {
+        assert_eq!(
+            PackedTernaryRouter::new(12, 2, 0),
+            Err(RouterError::InvalidDimensions)
+        );
         let router = PackedTernaryRouter::new(HYPERVECTOR_BITS, 1, 0).unwrap();
         assert_eq!(router.weight(1, 0), Err(RouterError::OutputOutOfRange));
-        assert_eq!(router.weight(0, HYPERVECTOR_BITS), Err(RouterError::InputOutOfRange));
+        assert_eq!(
+            router.weight(0, HYPERVECTOR_BITS),
+            Err(RouterError::InputOutOfRange)
+        );
     }
 }

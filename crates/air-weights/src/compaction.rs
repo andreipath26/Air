@@ -8,7 +8,11 @@
 use crate::{ArchiveBuilder, ArchiveError, ArchiveReader, MAX_PAYLOAD_BYTES};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::{collections::{BTreeMap, BTreeSet}, error::Error, fmt};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    error::Error,
+    fmt,
+};
 
 pub const HDC_PROTOTYPE_KIND: &str = "hdc-10000-le";
 pub const HIT_COUNTED_RULE_KIND: &str = "hit-counted-rule-v1";
@@ -108,11 +112,16 @@ impl fmt::Display for CompactionError {
 }
 impl Error for CompactionError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
-        match self { Self::Archive(e) => Some(e), _ => None }
+        match self {
+            Self::Archive(e) => Some(e),
+            _ => None,
+        }
     }
 }
 impl From<ArchiveError> for CompactionError {
-    fn from(value: ArchiveError) -> Self { Self::Archive(value) }
+    fn from(value: ArchiveError) -> Self {
+        Self::Archive(value)
+    }
 }
 
 #[derive(Clone)]
@@ -133,10 +142,14 @@ struct PackedPrototype([u64; HDC_WORDS]);
 
 impl PackedPrototype {
     fn decode(bytes: &[u8]) -> Result<Self, CompactionError> {
-        if bytes.len() != HDC_BYTES { return Err(CompactionError::InvalidPrototype); }
+        if bytes.len() != HDC_BYTES {
+            return Err(CompactionError::InvalidPrototype);
+        }
         let mut words = [0u64; HDC_WORDS];
         for (word, chunk) in words.iter_mut().zip(bytes.chunks_exact(8)) {
-            let raw: [u8; 8] = chunk.try_into().map_err(|_| CompactionError::InvalidPrototype)?;
+            let raw: [u8; 8] = chunk
+                .try_into()
+                .map_err(|_| CompactionError::InvalidPrototype)?;
             *word = u64::from_le_bytes(raw);
         }
         if words[HDC_WORDS - 1] & !HDC_LAST_WORD_MASK != 0 {
@@ -147,7 +160,9 @@ impl PackedPrototype {
 
     fn encode(&self) -> Vec<u8> {
         let mut bytes = Vec::with_capacity(HDC_BYTES);
-        for word in self.0 { bytes.extend_from_slice(&word.to_le_bytes()); }
+        for word in self.0 {
+            bytes.extend_from_slice(&word.to_le_bytes());
+        }
         bytes
     }
 
@@ -162,7 +177,9 @@ impl PackedPrototype {
     }
 
     fn bundle(vectors: &[Self]) -> Result<Self, CompactionError> {
-        if vectors.is_empty() { return Err(CompactionError::InvalidPrototype); }
+        if vectors.is_empty() {
+            return Err(CompactionError::InvalidPrototype);
+        }
         let mut counts = vec![0u32; HDC_BITS];
         for vector in vectors {
             for (word_index, word) in vector.0.iter().enumerate() {
@@ -171,7 +188,8 @@ impl PackedPrototype {
                     let bit = bits.trailing_zeros() as usize;
                     let logical = word_index * 64 + bit;
                     if logical < HDC_BITS {
-                        counts[logical] = counts[logical].checked_add(1)
+                        counts[logical] = counts[logical]
+                            .checked_add(1)
                             .ok_or(CompactionError::InvalidPrototype)?;
                     }
                     bits &= bits - 1;
@@ -199,15 +217,23 @@ struct PrototypeGroup {
 fn digest_hex(bytes: &[u8]) -> String {
     let digest = Sha256::digest(bytes);
     let mut out = String::with_capacity(64);
-    for byte in digest { out.push_str(&format!("{byte:02x}")); }
+    for byte in digest {
+        out.push_str(&format!("{byte:02x}"));
+    }
     out
 }
 
-fn allocate_name(base: &str, source_digest: &str, ordinal: usize, used: &mut BTreeSet<String>)
-    -> Result<String, CompactionError>
-{
-    if base.is_empty() || base.len() > 128
-        || !base.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':'))
+fn allocate_name(
+    base: &str,
+    source_digest: &str,
+    ordinal: usize,
+    used: &mut BTreeSet<String>,
+) -> Result<String, CompactionError> {
+    if base.is_empty()
+        || base.len() > 128
+        || !base
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':'))
     {
         return Err(CompactionError::InvalidPolicy("invalid section name"));
     }
@@ -218,9 +244,15 @@ fn allocate_name(base: &str, source_digest: &str, ordinal: usize, used: &mut BTr
     for collision in 0usize.. {
         let suffix = format!(".m{}.{}.{}", &source_digest[..12], ordinal, collision);
         let base_len = 128usize.saturating_sub(suffix.len());
-        if base_len == 0 { return Err(CompactionError::InvalidPolicy("section name namespace exhausted")); }
+        if base_len == 0 {
+            return Err(CompactionError::InvalidPolicy(
+                "section name namespace exhausted",
+            ));
+        }
         let candidate = format!("{}{}", &base[..base.len().min(base_len)], suffix);
-        if used.insert(candidate.clone()) { return Ok(candidate); }
+        if used.insert(candidate.clone()) {
+            return Ok(candidate);
+        }
     }
     unreachable!()
 }
@@ -238,55 +270,93 @@ pub fn compact_archives(
     archives: &[&[u8]],
     policy: &CompactionPolicy,
 ) -> Result<CompactionResult, CompactionError> {
-    if archives.is_empty() { return Err(CompactionError::InputCount); }
-    if archives.len() > MAX_INPUT_ARCHIVES { return Err(CompactionError::InputCount); }
-    if policy.package.is_empty() || policy.package.len() > 128
-        || !policy.package.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':'))
+    if archives.is_empty() {
+        return Err(CompactionError::InputCount);
+    }
+    if archives.len() > MAX_INPUT_ARCHIVES {
+        return Err(CompactionError::InputCount);
+    }
+    if policy.package.is_empty()
+        || policy.package.len() > 128
+        || !policy
+            .package
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':'))
     {
         return Err(CompactionError::InvalidPolicy("invalid package"));
     }
     if policy.minimum_prototype_similarity_basis_points > 10_000 {
-        return Err(CompactionError::InvalidPolicy("prototype similarity must be in 0..=10000"));
+        return Err(CompactionError::InvalidPolicy(
+            "prototype similarity must be in 0..=10000",
+        ));
     }
-    let input_bytes = archives.iter().try_fold(0usize, |total, bytes| total.checked_add(bytes.len()))
+    let input_bytes = archives
+        .iter()
+        .try_fold(0usize, |total, bytes| total.checked_add(bytes.len()))
         .ok_or(CompactionError::InputBytes)?;
-    if input_bytes > MAX_COMPACTION_INPUT_BYTES { return Err(CompactionError::InputBytes); }
+    if input_bytes > MAX_COMPACTION_INPUT_BYTES {
+        return Err(CompactionError::InputBytes);
+    }
 
-    let mut ordered: Vec<InputArchive<'_>> = archives.iter()
-        .map(|bytes| InputArchive { digest: digest_hex(bytes), bytes })
+    let mut ordered: Vec<InputArchive<'_>> = archives
+        .iter()
+        .map(|bytes| InputArchive {
+            digest: digest_hex(bytes),
+            bytes,
+        })
         .collect();
-    ordered.sort_by(|a, b| a.digest.cmp(&b.digest).then_with(|| a.bytes.len().cmp(&b.bytes.len())));
+    ordered.sort_by(|a, b| {
+        a.digest
+            .cmp(&b.digest)
+            .then_with(|| a.bytes.len().cmp(&b.bytes.len()))
+    });
 
     let mut languages = BTreeSet::new();
     let mut used_names = BTreeSet::new();
     let mut sections: Vec<OutputSection> = Vec::new();
     let mut prototype_groups: BTreeMap<(String, String), Vec<PrototypeGroup>> = BTreeMap::new();
     let mut header_flags = 0u16;
-    let mut stats = CompactionStats { input_archives: ordered.len(), ..CompactionStats::default() };
+    let mut stats = CompactionStats {
+        input_archives: ordered.len(),
+        ..CompactionStats::default()
+    };
     let mut section_ordinal = 0usize;
 
     for source in &ordered {
         let reader = ArchiveReader::from_bytes(source.bytes.to_vec())?;
         header_flags |= reader.header_flags();
-        for language in &reader.manifest().languages { languages.insert(language.clone()); }
+        for language in &reader.manifest().languages {
+            languages.insert(language.clone());
+        }
 
         let mut descriptors = reader.manifest().sections.clone();
         descriptors.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.kind.cmp(&b.kind)));
-        stats.input_sections = stats.input_sections.checked_add(descriptors.len())
+        stats.input_sections = stats
+            .input_sections
+            .checked_add(descriptors.len())
             .ok_or(CompactionError::SectionCount)?;
-        if stats.input_sections > MAX_SECTIONS_PER_COMPACTION { return Err(CompactionError::SectionCount); }
+        if stats.input_sections > MAX_SECTIONS_PER_COMPACTION {
+            return Err(CompactionError::SectionCount);
+        }
 
         for descriptor in descriptors {
-            section_ordinal = section_ordinal.checked_add(1).ok_or(CompactionError::SectionCount)?;
-            let data = reader.section(&descriptor.name)
-                .ok_or(CompactionError::Archive(ArchiveError::Invalid("section unavailable")))?
+            section_ordinal = section_ordinal
+                .checked_add(1)
+                .ok_or(CompactionError::SectionCount)?;
+            let data = reader
+                .section(&descriptor.name)
+                .ok_or(CompactionError::Archive(ArchiveError::Invalid(
+                    "section unavailable",
+                )))?
                 .to_vec();
 
             if descriptor.kind == HIT_COUNTED_RULE_KIND {
                 let usage: HitCountedRuleRecord = serde_json::from_slice(&data)
                     .map_err(|_| CompactionError::InvalidRuleMetadata)?;
                 let should_prune = match (policy.minimum_rule_hits, policy.prune_before_unix_ms) {
-                    (Some(min_hits), Some(cutoff)) => usage.hit_count < min_hits && usage.last_hit_unix_ms < cutoff,
+                    (Some(min_hits), Some(cutoff)) => {
+                        usage.hit_count < min_hits && usage.last_hit_unix_ms < cutoff
+                    }
                     _ => false,
                 };
                 if should_prune {
@@ -299,15 +369,18 @@ pub fn compact_archives(
                 let vector = PackedPrototype::decode(&data)?;
                 let key = (descriptor.name.clone(), descriptor.kind.clone());
                 let groups = prototype_groups.entry(key).or_default();
-                if let Some(group) = groups.iter_mut().find(|group|
+                if let Some(group) = groups.iter_mut().find(|group| {
                     group.anchor.similarity_basis_points(&vector)
                         >= policy.minimum_prototype_similarity_basis_points
-                ) {
+                }) {
                     group.members.push(vector);
                     stats.bundled_prototypes += 1;
                 } else {
                     let output_name = allocate_name(
-                        &descriptor.name, &source.digest, section_ordinal, &mut used_names
+                        &descriptor.name,
+                        &source.digest,
+                        section_ordinal,
+                        &mut used_names,
                     )?;
                     groups.push(PrototypeGroup {
                         output_name,
@@ -320,9 +393,16 @@ pub fn compact_archives(
             }
 
             let name = allocate_name(
-                &descriptor.name, &source.digest, section_ordinal, &mut used_names
+                &descriptor.name,
+                &source.digest,
+                section_ordinal,
+                &mut used_names,
             )?;
-            sections.push(OutputSection { name, kind: descriptor.kind, bytes: data });
+            sections.push(OutputSection {
+                name,
+                kind: descriptor.kind,
+                bytes: data,
+            });
         }
     }
 
@@ -336,11 +416,15 @@ pub fn compact_archives(
             });
         }
     }
-    if sections.is_empty() { return Err(CompactionError::EmptyOutput); }
+    if sections.is_empty() {
+        return Err(CompactionError::EmptyOutput);
+    }
     sections.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.kind.cmp(&b.kind)));
 
     let mut builder = ArchiveBuilder::new(policy.package.clone());
-    for language in languages { builder.add_language(language)?; }
+    for language in languages {
+        builder.add_language(language)?;
+    }
     builder.set_header_flags(header_flags)?;
     for section in &sections {
         builder.add_section(section.name.clone(), section.kind.clone(), &section.bytes)?;
@@ -373,39 +457,65 @@ mod tests {
     }
 
     fn usage(hit_count: u64, last_hit_unix_ms: u64) -> Vec<u8> {
-        HitCountedRuleRecord { hit_count, last_hit_unix_ms, rule_bytes: vec![1, 2, 3] }
-            .encode().unwrap()
+        HitCountedRuleRecord {
+            hit_count,
+            last_hit_unix_ms,
+            rule_bytes: vec![1, 2, 3],
+        }
+        .encode()
+        .unwrap()
     }
 
     #[test]
     fn merge_is_deterministic_across_input_order_and_packs_contiguously() {
         let a = make_archive("delta.a", &[("rule", "ast-rule", b"a")]);
-        let b = make_archive("delta.b", &[("rule", "ast-rule", b"b"), ("other", "ast-rule", b"c")]);
-        let first = compact_archives(&[a.as_slice(), b.as_slice()], &CompactionPolicy::default()).unwrap();
-        let second = compact_archives(&[b.as_slice(), a.as_slice()], &CompactionPolicy::default()).unwrap();
+        let b = make_archive(
+            "delta.b",
+            &[("rule", "ast-rule", b"b"), ("other", "ast-rule", b"c")],
+        );
+        let first =
+            compact_archives(&[a.as_slice(), b.as_slice()], &CompactionPolicy::default()).unwrap();
+        let second =
+            compact_archives(&[b.as_slice(), a.as_slice()], &CompactionPolicy::default()).unwrap();
         assert_eq!(first.archive, second.archive);
         let reader = ArchiveReader::from_bytes(first.archive.clone()).unwrap();
         assert_eq!(reader.section_names().count(), 3);
         assert!(reader.section("rule").is_some());
         assert_eq!(reader.manifest().sections.first().unwrap().offset, 0);
-        assert!(reader.manifest().sections.windows(2).all(|pair|
-            pair[0].offset + pair[0].length == pair[1].offset
-        ));
+        assert!(reader
+            .manifest()
+            .sections
+            .windows(2)
+            .all(|pair| pair[0].offset + pair[0].length == pair[1].offset));
     }
 
     #[test]
     fn similar_ten_thousand_bit_prototypes_majority_bundle_and_remain_similar() {
         let base = prototype(&[1, 7, 63, 100, 9999]);
         let near = prototype(&[1, 7, 63, 101, 9999]);
-        let a = make_archive("delta.a", &[("rust.proto.ownership", HDC_PROTOTYPE_KIND, &base)]);
-        let b = make_archive("delta.b", &[("rust.proto.ownership", HDC_PROTOTYPE_KIND, &base)]);
-        let c = make_archive("delta.c", &[("rust.proto.ownership", HDC_PROTOTYPE_KIND, &near)]);
-        let policy = CompactionPolicy { minimum_prototype_similarity_basis_points: 9_900, ..Default::default() };
-        let result = compact_archives(&[a.as_slice(), b.as_slice(), c.as_slice()], &policy).unwrap();
+        let a = make_archive(
+            "delta.a",
+            &[("rust.proto.ownership", HDC_PROTOTYPE_KIND, &base)],
+        );
+        let b = make_archive(
+            "delta.b",
+            &[("rust.proto.ownership", HDC_PROTOTYPE_KIND, &base)],
+        );
+        let c = make_archive(
+            "delta.c",
+            &[("rust.proto.ownership", HDC_PROTOTYPE_KIND, &near)],
+        );
+        let policy = CompactionPolicy {
+            minimum_prototype_similarity_basis_points: 9_900,
+            ..Default::default()
+        };
+        let result =
+            compact_archives(&[a.as_slice(), b.as_slice(), c.as_slice()], &policy).unwrap();
         assert_eq!(result.stats.bundled_prototypes, 2);
         assert_eq!(result.stats.output_sections, 1);
         let reader = ArchiveReader::from_bytes(result.archive).unwrap();
-        let bundled = PackedPrototype::decode(reader.section("rust.proto.ownership").unwrap()).unwrap();
+        let bundled =
+            PackedPrototype::decode(reader.section("rust.proto.ownership").unwrap()).unwrap();
         let original = PackedPrototype::decode(&base).unwrap();
         assert!(original.similarity_basis_points(&bundled) >= 9_900);
     }
@@ -419,7 +529,10 @@ mod tests {
         }
         let left = make_archive("left", &[("route", HDC_PROTOTYPE_KIND, &a)]);
         let right = make_archive("right", &[("route", HDC_PROTOTYPE_KIND, &b)]);
-        let policy = CompactionPolicy { minimum_prototype_similarity_basis_points: 9_900, ..Default::default() };
+        let policy = CompactionPolicy {
+            minimum_prototype_similarity_basis_points: 9_900,
+            ..Default::default()
+        };
         let result = compact_archives(&[left.as_slice(), right.as_slice()], &policy).unwrap();
         assert_eq!(result.stats.output_sections, 2);
         let reader = ArchiveReader::from_bytes(result.archive).unwrap();
@@ -431,11 +544,14 @@ mod tests {
         let stale_low = usage(2, 99);
         let fresh_low = usage(2, 100);
         let stale_high = usage(5, 99);
-        let archive = make_archive("delta", &[
-            ("stale-low", HIT_COUNTED_RULE_KIND, &stale_low),
-            ("fresh-low", HIT_COUNTED_RULE_KIND, &fresh_low),
-            ("stale-high", HIT_COUNTED_RULE_KIND, &stale_high),
-        ]);
+        let archive = make_archive(
+            "delta",
+            &[
+                ("stale-low", HIT_COUNTED_RULE_KIND, &stale_low),
+                ("fresh-low", HIT_COUNTED_RULE_KIND, &fresh_low),
+                ("stale-high", HIT_COUNTED_RULE_KIND, &stale_high),
+            ],
+        );
         let policy = CompactionPolicy {
             minimum_rule_hits: Some(3),
             prune_before_unix_ms: Some(100),
@@ -453,7 +569,10 @@ mod tests {
     fn missing_cutoff_never_prunes_and_corrupt_metadata_fails_closed() {
         let old_low = usage(1, 1);
         let archive = make_archive("delta", &[("rule", HIT_COUNTED_RULE_KIND, &old_low)]);
-        let policy = CompactionPolicy { minimum_rule_hits: Some(10), ..Default::default() };
+        let policy = CompactionPolicy {
+            minimum_rule_hits: Some(10),
+            ..Default::default()
+        };
         let result = compact_archives(&[archive.as_slice()], &policy).unwrap();
         assert_eq!(result.stats.pruned_rules, 0);
 
@@ -482,11 +601,17 @@ mod tests {
     #[test]
     fn explicit_policy_bounds_and_empty_inputs_are_rejected() {
         let archive = make_archive("delta", &[("rule", "ast-rule", b"x")]);
-        let policy = CompactionPolicy { minimum_prototype_similarity_basis_points: 10_001, ..Default::default() };
+        let policy = CompactionPolicy {
+            minimum_prototype_similarity_basis_points: 10_001,
+            ..Default::default()
+        };
         assert!(matches!(
             compact_archives(&[archive.as_slice()], &policy),
             Err(CompactionError::InvalidPolicy(_))
         ));
-        assert!(matches!(compact_archives(&[], &CompactionPolicy::default()), Err(CompactionError::InputCount)));
+        assert!(matches!(
+            compact_archives(&[], &CompactionPolicy::default()),
+            Err(CompactionError::InputCount)
+        ));
     }
 }

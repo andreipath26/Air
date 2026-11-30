@@ -13,7 +13,11 @@ pub enum Coverage {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum CapabilityState { Enabled, Disabled, Unknown }
+pub enum CapabilityState {
+    Enabled,
+    Disabled,
+    Unknown,
+}
 
 #[derive(Clone, Copy, Debug)]
 pub struct CapabilityDescriptor {
@@ -69,7 +73,9 @@ pub const OFFICIAL_TOOLSETS: &[CapabilityDescriptor] = &[
     CapabilityDescriptor { name:"copilot_issue_intents", classic_scopes_any_of:&[], fine_grained_permissions_any_of:&[], coverage:Coverage::Experimental, note:"Issue-intent metadata is not a stable general-purpose GitHub API; availability is unknown.", stable_api:false },
 ];
 
-pub fn capability_catalog() -> &'static [CapabilityDescriptor] { OFFICIAL_TOOLSETS }
+pub fn capability_catalog() -> &'static [CapabilityDescriptor] {
+    OFFICIAL_TOOLSETS
+}
 
 /// Evaluate available toolsets against scopes and optional fine-grained permissions.
 /// Missing data yields Unknown. Read-only mode keeps read visibility but disables
@@ -79,21 +85,26 @@ pub fn evaluate_capabilities(
     fine_grained_permissions: Option<&BTreeSet<String>>,
     mutation_policy: MutationPolicy,
 ) -> Vec<CapabilityView> {
-    OFFICIAL_TOOLSETS.iter().map(|descriptor| {
-        let scope_state = permission_state(descriptor, scopes, fine_grained_permissions);
-        let state = if !descriptor.stable_api && descriptor.coverage == Coverage::Experimental {
-            CapabilityState::Unknown
-        } else {
-            scope_state
-        };
-        CapabilityView {
-            name: descriptor.name,
-            state,
-            mutation_enabled: mutation_policy == MutationPolicy::Allow && descriptor.coverage != Coverage::CatalogOnly && descriptor.stable_api,
-            coverage: descriptor.coverage,
-            note: descriptor.note,
-        }
-    }).collect()
+    OFFICIAL_TOOLSETS
+        .iter()
+        .map(|descriptor| {
+            let scope_state = permission_state(descriptor, scopes, fine_grained_permissions);
+            let state = if !descriptor.stable_api && descriptor.coverage == Coverage::Experimental {
+                CapabilityState::Unknown
+            } else {
+                scope_state
+            };
+            CapabilityView {
+                name: descriptor.name,
+                state,
+                mutation_enabled: mutation_policy == MutationPolicy::Allow
+                    && descriptor.coverage != Coverage::CatalogOnly
+                    && descriptor.stable_api,
+                coverage: descriptor.coverage,
+                note: descriptor.note,
+            }
+        })
+        .collect()
 }
 
 fn permission_state(
@@ -101,20 +112,35 @@ fn permission_state(
     scopes: &ScopeSnapshot,
     fine_grained_permissions: Option<&BTreeSet<String>>,
 ) -> CapabilityState {
-    if descriptor.classic_scopes_any_of.is_empty() && descriptor.fine_grained_permissions_any_of.is_empty() {
+    if descriptor.classic_scopes_any_of.is_empty()
+        && descriptor.fine_grained_permissions_any_of.is_empty()
+    {
         return CapabilityState::Unknown;
     }
     if let Some(permissions) = fine_grained_permissions {
-        if descriptor.fine_grained_permissions_any_of.iter().any(|required| permissions.contains(*required)) {
+        if descriptor
+            .fine_grained_permissions_any_of
+            .iter()
+            .any(|required| permissions.contains(*required))
+        {
             return CapabilityState::Enabled;
         }
-        if scopes.is_known() && descriptor.classic_scopes_any_of.iter().any(|required| scopes.granted_names().any(|granted| granted == *required)) {
+        if scopes.is_known()
+            && descriptor
+                .classic_scopes_any_of
+                .iter()
+                .any(|required| scopes.granted_names().any(|granted| granted == *required))
+        {
             return CapabilityState::Enabled;
         }
         return CapabilityState::Disabled;
     }
     if scopes.is_known() {
-        return if descriptor.classic_scopes_any_of.iter().any(|required| scopes.granted_names().any(|granted| granted == *required)) {
+        return if descriptor
+            .classic_scopes_any_of
+            .iter()
+            .any(|required| scopes.granted_names().any(|granted| granted == *required))
+        {
             CapabilityState::Enabled
         } else {
             CapabilityState::Disabled
@@ -136,14 +162,39 @@ mod tests {
         let names: BTreeSet<_> = OFFICIAL_TOOLSETS.iter().map(|entry| entry.name).collect();
         assert_eq!(names.len(), 27);
         for name in [
-            "repos","git","issues","labels","projects","pull_requests","actions","checks",
-            "code_security","code_quality","dependabot","secret_protection","security_advisories",
-            "governance","releases","packages","deployments","discussions","gists","notifications",
-            "users","orgs","stargazers","context","copilot","copilot_automations","copilot_issue_intents",
+            "repos",
+            "git",
+            "issues",
+            "labels",
+            "projects",
+            "pull_requests",
+            "actions",
+            "checks",
+            "code_security",
+            "code_quality",
+            "dependabot",
+            "secret_protection",
+            "security_advisories",
+            "governance",
+            "releases",
+            "packages",
+            "deployments",
+            "discussions",
+            "gists",
+            "notifications",
+            "users",
+            "orgs",
+            "stargazers",
+            "context",
+            "copilot",
+            "copilot_automations",
+            "copilot_issue_intents",
         ] {
             assert!(names.contains(name), "missing toolset {name}");
         }
-        assert!(OFFICIAL_TOOLSETS.iter().all(|entry| entry.coverage != Coverage::CatalogOnly || !entry.note.is_empty()));
+        assert!(OFFICIAL_TOOLSETS
+            .iter()
+            .all(|entry| entry.coverage != Coverage::CatalogOnly || !entry.note.is_empty()));
     }
 
     #[test]
@@ -170,6 +221,9 @@ mod tests {
     fn missing_scope_metadata_is_unknown_not_enabled_or_disabled() {
         let views = evaluate_capabilities(&ScopeSnapshot::default(), None, MutationPolicy::Allow);
         assert_eq!(view(&views, "repos").state, CapabilityState::Unknown);
-        assert_eq!(view(&views, "copilot_issue_intents").state, CapabilityState::Unknown);
+        assert_eq!(
+            view(&views, "copilot_issue_intents").state,
+            CapabilityState::Unknown
+        );
     }
 }

@@ -29,20 +29,33 @@ impl McpStdioClient {
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
             .spawn()
-            .map_err(|error| ApiError::Stdio(format!("could not start gh github-mcp-server stdio: {error}")))?;
-        let stdin = child.stdin.take().ok_or_else(|| ApiError::Stdio("gh stdin pipe unavailable".into()))?;
-        let stdout = child.stdout.take().ok_or_else(|| ApiError::Stdio("gh stdout pipe unavailable".into()))?;
+            .map_err(|error| {
+                ApiError::Stdio(format!(
+                    "could not start gh github-mcp-server stdio: {error}"
+                ))
+            })?;
+        let stdin = child
+            .stdin
+            .take()
+            .ok_or_else(|| ApiError::Stdio("gh stdin pipe unavailable".into()))?;
+        let stdout = child
+            .stdout
+            .take()
+            .ok_or_else(|| ApiError::Stdio("gh stdout pipe unavailable".into()))?;
         let mut client = Self {
             child,
             reader: BufReader::new(stdout),
             writer: BufWriter::new(stdin),
             next_id: 1,
         };
-        client.request("initialize", json!({
-            "protocolVersion": PROTOCOL_VERSION,
-            "capabilities": {},
-            "clientInfo": {"name":"air-github","version":env!("CARGO_PKG_VERSION")}
-        }))?;
+        client.request(
+            "initialize",
+            json!({
+                "protocolVersion": PROTOCOL_VERSION,
+                "capabilities": {},
+                "clientInfo": {"name":"air-github","version":env!("CARGO_PKG_VERSION")}
+            }),
+        )?;
         client.notify("notifications/initialized", json!({}))?;
         Ok(client)
     }
@@ -57,7 +70,9 @@ impl McpStdioClient {
 
     pub fn request(&mut self, method: &str, params: Value) -> Result<Value> {
         let id = self.next_id;
-        self.next_id = self.next_id.checked_add(1)
+        self.next_id = self
+            .next_id
+            .checked_add(1)
             .ok_or_else(|| ApiError::Stdio("JSON-RPC request id exhausted".into()))?;
         write_request(&mut self.writer, id, method, params)
             .map_err(|error| ApiError::Stdio(error.to_string()))?;
@@ -67,8 +82,12 @@ impl McpStdioClient {
     pub fn notify(&mut self, method: &str, params: Value) -> Result<()> {
         let value = json!({"jsonrpc":"2.0","method":method,"params":params});
         serde_json::to_writer(&mut self.writer, &value)?;
-        self.writer.write_all(b"\n").map_err(|error| ApiError::Stdio(error.to_string()))?;
-        self.writer.flush().map_err(|error| ApiError::Stdio(error.to_string()))
+        self.writer
+            .write_all(b"\n")
+            .map_err(|error| ApiError::Stdio(error.to_string()))?;
+        self.writer
+            .flush()
+            .map_err(|error| ApiError::Stdio(error.to_string()))
     }
 }
 
@@ -79,7 +98,12 @@ impl Drop for McpStdioClient {
     }
 }
 
-fn write_request<W: Write>(writer: &mut W, id: u64, method: &str, params: Value) -> std::io::Result<()> {
+fn write_request<W: Write>(
+    writer: &mut W,
+    id: u64,
+    method: &str,
+    params: Value,
+) -> std::io::Result<()> {
     let request = json!({"jsonrpc":"2.0","id":id,"method":method,"params":params});
     serde_json::to_writer(&mut *writer, &request)?;
     writer.write_all(b"\n")?;
@@ -91,20 +115,32 @@ fn write_request<W: Write>(writer: &mut W, id: u64, method: &str, params: Value)
 fn next_response<R: BufRead>(reader: &mut R, expected_id: &Value) -> Result<Value> {
     loop {
         let mut line = String::new();
-        let count = reader.read_line(&mut line).map_err(|error| ApiError::Stdio(error.to_string()))?;
+        let count = reader
+            .read_line(&mut line)
+            .map_err(|error| ApiError::Stdio(error.to_string()))?;
         if count == 0 {
-            return Err(ApiError::Stdio("MCP server closed stdout before replying".into()));
+            return Err(ApiError::Stdio(
+                "MCP server closed stdout before replying".into(),
+            ));
         }
         if line.len() > MAX_FRAME_BYTES {
-            return Err(ApiError::Stdio("MCP JSON-RPC frame exceeds 8 MiB limit".into()));
+            return Err(ApiError::Stdio(
+                "MCP JSON-RPC frame exceeds 8 MiB limit".into(),
+            ));
         }
-        if line.trim().is_empty() { continue; }
+        if line.trim().is_empty() {
+            continue;
+        }
         let frame: Value = serde_json::from_str(&line)?;
-        if frame.get("id") != Some(expected_id) { continue; }
+        if frame.get("id") != Some(expected_id) {
+            continue;
+        }
         if let Some(error) = frame.get("error") {
             return Err(ApiError::JsonRpc(error.to_string()));
         }
-        return frame.get("result").cloned()
+        return frame
+            .get("result")
+            .cloned()
             .ok_or_else(|| ApiError::JsonRpc("response has neither result nor error".into()));
     }
 }
@@ -141,6 +177,9 @@ mod tests {
     fn response_reader_surfaces_json_rpc_errors() {
         let frames = "{\"jsonrpc\":\"2.0\",\"id\":3,\"error\":{\"code\":-32601,\"message\":\"method not found\"}}\n";
         let mut reader = BufReader::new(Cursor::new(frames.as_bytes()));
-        assert!(matches!(next_response(&mut reader, &json!(3)), Err(ApiError::JsonRpc(_))));
+        assert!(matches!(
+            next_response(&mut reader, &json!(3)),
+            Err(ApiError::JsonRpc(_))
+        ));
     }
 }

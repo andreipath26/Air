@@ -52,18 +52,28 @@ pub enum CriticError {
 impl fmt::Display for CriticError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::UnsupportedLanguage => f.write_str("adversarial synthesis currently supports Rust"),
-            Self::InvalidSignature => f.write_str("could not parse a supported Rust function signature"),
-            Self::NoApplicableProbes => f.write_str("signature produced no applicable adversarial probes"),
+            Self::UnsupportedLanguage => {
+                f.write_str("adversarial synthesis currently supports Rust")
+            }
+            Self::InvalidSignature => {
+                f.write_str("could not parse a supported Rust function signature")
+            }
+            Self::NoApplicableProbes => {
+                f.write_str("signature produced no applicable adversarial probes")
+            }
             Self::Runner(error) => write!(f, "sandboxed critic runner failed: {error}"),
-            Self::Rejected => f.write_str("primary or adversarial verification failed or was not sandboxed"),
+            Self::Rejected => {
+                f.write_str("primary or adversarial verification failed or was not sandboxed")
+            }
             Self::Distillation(error) => write!(f, "distillation failed: {error}"),
         }
     }
 }
 impl Error for CriticError {}
 impl From<crate::distillation::DistillationError> for CriticError {
-    fn from(value: crate::distillation::DistillationError) -> Self { Self::Distillation(value) }
+    fn from(value: crate::distillation::DistillationError) -> Self {
+        Self::Distillation(value)
+    }
 }
 
 /// Implemented by a runner that compiles and executes all supplied probe code
@@ -95,8 +105,12 @@ pub struct CriticProof {
     sandboxed: bool,
 }
 impl CriticProof {
-    pub fn cases_passed(&self) -> usize { self.cases_passed }
-    pub fn is_sandboxed(&self) -> bool { self.sandboxed }
+    pub fn cases_passed(&self) -> usize {
+        self.cases_passed
+    }
+    pub fn is_sandboxed(&self) -> bool {
+        self.sandboxed
+    }
 
     pub(crate) fn matches(&self, language: &str, prompt: &str, candidate: &str) -> bool {
         self.sandboxed && self.fingerprint == candidate_fingerprint(language, prompt, candidate)
@@ -124,10 +138,14 @@ struct FunctionSignature {
 fn matching_delimiter(text: &str, open_at: usize, open: char, close: char) -> Option<usize> {
     let mut depth = 0usize;
     for (offset, ch) in text[open_at..].char_indices() {
-        if ch == open { depth += 1; }
+        if ch == open {
+            depth += 1;
+        }
         if ch == close {
             depth = depth.checked_sub(1)?;
-            if depth == 0 { return Some(open_at + offset); }
+            if depth == 0 {
+                return Some(open_at + offset);
+            }
         }
     }
     None
@@ -149,33 +167,46 @@ fn split_top_level(text: &str) -> Vec<&str> {
             ']' => brackets = (brackets - 1).max(0),
             ',' if angles == 0 && parens == 0 && brackets == 0 => {
                 let item = text[start..index].trim();
-                if !item.is_empty() { parts.push(item); }
+                if !item.is_empty() {
+                    parts.push(item);
+                }
                 start = index + 1;
             }
             _ => {}
         }
     }
     let final_item = text[start..].trim();
-    if !final_item.is_empty() { parts.push(final_item); }
+    if !final_item.is_empty() {
+        parts.push(final_item);
+    }
     parts
 }
 
 fn parse_signature(signature: &str) -> Option<FunctionSignature> {
     let fn_at = signature.find("fn ")? + 3;
     let rest = signature[fn_at..].trim_start();
-    let name_len = rest.find(|ch: char| !(ch.is_ascii_alphanumeric() || ch == '_')).unwrap_or(rest.len());
-    if name_len == 0 { return None; }
+    let name_len = rest
+        .find(|ch: char| !(ch.is_ascii_alphanumeric() || ch == '_'))
+        .unwrap_or(rest.len());
+    if name_len == 0 {
+        return None;
+    }
     let name = rest[..name_len].to_owned();
     let paren_rel = rest.find('(')?;
     let paren_at = fn_at + signature[fn_at..].len() - rest.len() + paren_rel;
     let close = matching_delimiter(signature, paren_at, '(', ')')?;
     let args = &signature[paren_at + 1..close];
-    let params = split_top_level(args).into_iter().map(|param| {
-        param.split_once(':').map(|(_, ty)| ty.trim().to_owned())
-    }).collect::<Option<Vec<_>>>()?;
+    let params = split_top_level(args)
+        .into_iter()
+        .map(|param| param.split_once(':').map(|(_, ty)| ty.trim().to_owned()))
+        .collect::<Option<Vec<_>>>()?;
     let after = signature[close + 1..].trim_start();
     let returns = after.strip_prefix("->").map(str::trim).unwrap_or("");
-    Some(FunctionSignature { name, params, returns: returns.trim_end_matches('{').trim().to_owned() })
+    Some(FunctionSignature {
+        name,
+        params,
+        returns: returns.trim_end_matches('{').trim().to_owned(),
+    })
 }
 
 fn canonical_type(ty: &str) -> String {
@@ -191,29 +222,73 @@ fn canonical_type(ty: &str) -> String {
 fn identifier_type(ty: &str) -> Option<&str> {
     let compact = canonical_type(ty);
     let name = compact.rsplit("::").next().unwrap_or(&compact);
-    ["u8", "u16", "u32", "u64", "u128", "usize", "i8", "i16", "i32", "i64", "i128", "isize"]
-        .iter().copied().find(|primitive| name == *primitive)
+    [
+        "u8", "u16", "u32", "u64", "u128", "usize", "i8", "i16", "i32", "i64", "i128", "isize",
+    ]
+    .iter()
+    .copied()
+    .find(|primitive| name == *primitive)
 }
 
 fn value_for_type(ty: &str, edge: &str) -> Option<String> {
     let compact = canonical_type(ty);
-    if compact == "&str" { return Some(if edge == "empty" { r#""""#.into() } else { r#""air""#.into() }); }
-    if compact == "String" { return Some(if edge == "empty" { "String::new()".into() } else { r#"String::from("air")"#.into() }); }
-    if compact.starts_with("&[") { return Some("&[]".into()); }
-    if compact.starts_with("&mut[") { return Some("&mut []".into()); }
-    if compact == "&String" { return Some("&String::new()".into()); }
-    if compact == "&mutString" { return Some("&mut String::new()".into()); }
-    if compact == "&mutVec<u8>" { return Some("&mut Vec::<u8>::new()".into()); }
-    if compact.starts_with("Vec<") { return Some("Vec::new()".into()); }
-    if compact.starts_with("Option<") { return Some("None".into()); }
-    if compact == "bool" { return Some("false".into()); }
-    if let Some(integer) = identifier_type(&compact) {
-        return Some(if edge == "max" { format!("{integer}::MAX") } else { "0".into() });
+    if compact == "&str" {
+        return Some(if edge == "empty" {
+            r#""""#.into()
+        } else {
+            r#""air""#.into()
+        });
     }
-    if compact == "&i32" { return Some("&0".into()); }
-    if compact == "&u32" { return Some("&0".into()); }
-    if compact == "&muti32" { return Some("&mut 0".into()); }
-    if compact == "&mutu32" { return Some("&mut 0".into()); }
+    if compact == "String" {
+        return Some(if edge == "empty" {
+            "String::new()".into()
+        } else {
+            r#"String::from("air")"#.into()
+        });
+    }
+    if compact.starts_with("&[") {
+        return Some("&[]".into());
+    }
+    if compact.starts_with("&mut[") {
+        return Some("&mut []".into());
+    }
+    if compact == "&String" {
+        return Some("&String::new()".into());
+    }
+    if compact == "&mutString" {
+        return Some("&mut String::new()".into());
+    }
+    if compact == "&mutVec<u8>" {
+        return Some("&mut Vec::<u8>::new()".into());
+    }
+    if compact.starts_with("Vec<") {
+        return Some("Vec::new()".into());
+    }
+    if compact.starts_with("Option<") {
+        return Some("None".into());
+    }
+    if compact == "bool" {
+        return Some("false".into());
+    }
+    if let Some(integer) = identifier_type(&compact) {
+        return Some(if edge == "max" {
+            format!("{integer}::MAX")
+        } else {
+            "0".into()
+        });
+    }
+    if compact == "&i32" {
+        return Some("&0".into());
+    }
+    if compact == "&u32" {
+        return Some("&0".into());
+    }
+    if compact == "&muti32" {
+        return Some("&mut 0".into());
+    }
+    if compact == "&mutu32" {
+        return Some("&mut 0".into());
+    }
     None
 }
 
@@ -242,13 +317,25 @@ fn synthesize_borrow_contention(
             continue;
         };
         for (mutable_index, mutable_type) in function.params.iter().enumerate() {
-            if shared_index == mutable_index { continue; }
+            if shared_index == mutable_index {
+                continue;
+            }
             let mutable = canonical_type(mutable_type);
-            let Some(mutable_base) = mutable.strip_prefix("&mut") else { continue };
-            if shared_base != mutable_base { continue; }
-            if !matches!(mutable_base, "String" | "i32" | "u32" | "i64" | "u64") { continue; }
+            let Some(mutable_base) = mutable.strip_prefix("&mut") else {
+                continue;
+            };
+            if shared_base != mutable_base {
+                continue;
+            }
+            if !matches!(mutable_base, "String" | "i32" | "u32" | "i64" | "u64") {
+                continue;
+            }
             let mut args = baseline.to_vec();
-            args[shared_index] = if shared == "&str" { "&_air_value".into() } else { "&_air_value".into() };
+            args[shared_index] = if shared == "&str" {
+                "&_air_value".into()
+            } else {
+                "&_air_value".into()
+            };
             args[mutable_index] = "&mut _air_value".into();
             let call = format!("{}({})", function.name, args.join(", "));
             let source = format!(
@@ -273,7 +360,9 @@ pub fn synthesize_signature_probes(
     language: &str,
     signature: &str,
 ) -> Result<Vec<AdversarialProbe>, CriticError> {
-    if language != "rust" { return Err(CriticError::UnsupportedLanguage); }
+    if language != "rust" {
+        return Err(CriticError::UnsupportedLanguage);
+    }
     let function = parse_signature(signature).ok_or(CriticError::InvalidSignature)?;
     let mut baseline = Vec::with_capacity(function.params.len());
     for ty in &function.params {
@@ -284,7 +373,8 @@ pub fn synthesize_signature_probes(
     for (index, ty) in function.params.iter().enumerate() {
         let compact = canonical_type(ty);
         let mut args = baseline.clone();
-        if compact.starts_with("&[") || compact.starts_with("&mut[") || compact.starts_with("Vec<") {
+        if compact.starts_with("&[") || compact.starts_with("&mut[") || compact.starts_with("Vec<")
+        {
             args[index] = value_for_type(ty, "empty").ok_or(CriticError::InvalidSignature)?;
             probes.push(AdversarialProbe {
                 name: format!("empty_input_param_{index}"),
@@ -293,14 +383,22 @@ pub fn synthesize_signature_probes(
                 expected: ExpectedOutcome::Completes,
             });
             let element_type = if compact.starts_with("&[") {
-                compact.strip_prefix("&[").and_then(|value| value.strip_suffix(']'))
+                compact
+                    .strip_prefix("&[")
+                    .and_then(|value| value.strip_suffix(']'))
             } else if compact.starts_with("Vec<") {
-                compact.strip_prefix("Vec<").and_then(|value| value.strip_suffix('>'))
-            } else { None };
+                compact
+                    .strip_prefix("Vec<")
+                    .and_then(|value| value.strip_suffix('>'))
+            } else {
+                None
+            };
             if let Some(integer) = element_type.and_then(identifier_type) {
                 args[index] = if compact.starts_with("Vec<") {
                     format!("vec![0{integer}]")
-                } else { format!("&[0{integer}]") };
+                } else {
+                    format!("&[0{integer}]")
+                };
                 probes.push(AdversarialProbe {
                     name: format!("zero_boundary_element_{index}"),
                     kind: ProbeKind::ZeroBoundary,
@@ -309,7 +407,9 @@ pub fn synthesize_signature_probes(
                 });
                 args[index] = if compact.starts_with("Vec<") {
                     format!("vec![{integer}::MAX]")
-                } else { format!("&[{integer}::MAX]") };
+                } else {
+                    format!("&[{integer}::MAX]")
+                };
                 probes.push(AdversarialProbe {
                     name: format!("max_boundary_element_{index}"),
                     kind: ProbeKind::MaxBoundary,
@@ -327,7 +427,9 @@ pub fn synthesize_signature_probes(
             });
             let lower_name = function.name.to_ascii_lowercase();
             if function.returns.starts_with("Result<")
-                && ["parse", "decode", "read", "load"].iter().any(|key| lower_name.contains(key))
+                && ["parse", "decode", "read", "load"]
+                    .iter()
+                    .any(|key| lower_name.contains(key))
             {
                 probes.push(AdversarialProbe {
                     name: format!("empty_string_error_param_{index}"),
@@ -389,10 +491,11 @@ pub fn synthesize_signature_probes(
     if let Some(probe) = synthesize_borrow_contention(&function, &baseline) {
         probes.push(probe);
     }
-    if probes.is_empty() { return Err(CriticError::NoApplicableProbes); }
+    if probes.is_empty() {
+        return Err(CriticError::NoApplicableProbes);
+    }
     Ok(probes)
 }
-
 
 /// Run the primary prompt tests and generated probes. A successful proof is
 /// bound to exactly these bytes so it cannot authorize another candidate.
@@ -405,9 +508,11 @@ pub fn run_adversarial_critic<R: SandboxedAdversarialRunner>(
     primary_tests: &str,
 ) -> Result<CriticProof, CriticError> {
     let probes = synthesize_signature_probes(language, signature)?;
-    let execution = runner.run_primary_and_adversarial(language, candidate, primary_tests, &probes)
+    let execution = runner
+        .run_primary_and_adversarial(language, candidate, primary_tests, &probes)
         .map_err(|error| CriticError::Runner(error.to_string()))?;
-    if !execution.sandboxed || !execution.primary_passed
+    if !execution.sandboxed
+        || !execution.primary_passed
         || execution.adversarial_total != probes.len()
         || execution.adversarial_passed != probes.len()
     {
@@ -446,10 +551,9 @@ impl RootlessAdversarialRunner {
         std::fs::create_dir_all(&self.scratch_root)?;
         for _ in 0..32 {
             let suffix = NEXT.fetch_add(1, Ordering::Relaxed);
-            let path = self.scratch_root.join(format!(
-                "critic-{}-{suffix}",
-                std::process::id()
-            ));
+            let path = self
+                .scratch_root
+                .join(format!("critic-{}-{suffix}", std::process::id()));
             match std::fs::create_dir(&path) {
                 Ok(()) => return Ok(path),
                 Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
@@ -468,19 +572,30 @@ impl RootlessAdversarialRunner {
         // Ask the installed system toolchain for its sysroot using the same
         // discovery procedure as the warm verifier; never run candidate code here.
         let probe = std::process::Command::new("rustc")
-            .args(["--print", "sysroot"]).output()?;
+            .args(["--print", "sysroot"])
+            .output()?;
         if !probe.status.success() {
-            return Err(io::Error::new(io::ErrorKind::NotFound, "rustc sysroot discovery failed"));
+            return Err(io::Error::new(
+                io::ErrorKind::NotFound,
+                "rustc sysroot discovery failed",
+            ));
         }
         let root = std::str::from_utf8(&probe.stdout)
-            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?.trim();
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?
+            .trim();
         if root.is_empty() {
-            return Err(io::Error::new(io::ErrorKind::InvalidData, "empty rustc sysroot"));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "empty rustc sysroot",
+            ));
         }
         let sysroot = PathBuf::from(root).canonicalize()?;
         let rustc = sysroot.join("bin").join("rustc").canonicalize()?;
         if !rustc.is_file() {
-            return Err(io::Error::new(io::ErrorKind::NotFound, "missing real rustc binary"));
+            return Err(io::Error::new(
+                io::ErrorKind::NotFound,
+                "missing real rustc binary",
+            ));
         }
         Ok((rustc, sysroot))
     }
@@ -566,40 +681,54 @@ impl RootlessAdversarialRunner {
                 OsString::from("-o"),
                 executable.as_os_str().to_owned(),
             ];
-            let compile = self.run_sandboxed_command(
-                &workspace,
-                &rustc,
-                &args,
-                &rustc,
-                &sysroot,
-                true,
-            )?;
+            let compile =
+                self.run_sandboxed_command(&workspace, &rustc, &args, &rustc, &sysroot, true)?;
             if compile.timed_out || compile.stdout_truncated || compile.stderr_truncated {
-                #[cfg(test)] eprintln!("CRITIC_COMPILE_BOUNDED timeout={} stdout_truncated={} stderr_truncated={}", compile.timed_out, compile.stdout_truncated, compile.stderr_truncated);
+                #[cfg(test)]
+                eprintln!(
+                    "CRITIC_COMPILE_BOUNDED timeout={} stdout_truncated={} stderr_truncated={}",
+                    compile.timed_out, compile.stdout_truncated, compile.stderr_truncated
+                );
                 return Ok(false);
             }
             if expect_borrow_rejection {
-                if compile.status.success() { return Ok(false); }
+                if compile.status.success() {
+                    return Ok(false);
+                }
                 let stderr = String::from_utf8_lossy(&compile.stderr);
                 let diagnostics = parse_json_diagnostics(&stderr);
-                let matched = diagnostics.iter().any(|diagnostic| diagnostic.code.as_deref() == Some("E0502"));
-                #[cfg(test)] if !matched { eprintln!("CRITIC_BORROW_EXPECTED_E0502 status={:?} stderr={}", compile.status, String::from_utf8_lossy(&compile.stderr)); }
+                let matched = diagnostics
+                    .iter()
+                    .any(|diagnostic| diagnostic.code.as_deref() == Some("E0502"));
+                #[cfg(test)]
+                if !matched {
+                    eprintln!(
+                        "CRITIC_BORROW_EXPECTED_E0502 status={:?} stderr={}",
+                        compile.status,
+                        String::from_utf8_lossy(&compile.stderr)
+                    );
+                }
                 return Ok(matched);
             }
             if !compile.status.success() || !run_binary {
-                #[cfg(test)] eprintln!("CRITIC_COMPILE_FAILED status={:?} stderr={}", compile.status, String::from_utf8_lossy(&compile.stderr));
+                #[cfg(test)]
+                eprintln!(
+                    "CRITIC_COMPILE_FAILED status={:?} stderr={}",
+                    compile.status,
+                    String::from_utf8_lossy(&compile.stderr)
+                );
                 return Ok(false);
             }
-            let run = self.run_sandboxed_command(
-                &workspace,
-                &executable,
-                &[],
-                &rustc,
-                &sysroot,
-                false,
-            )?;
-            let passed = run.status.success() && !run.timed_out && !run.stdout_truncated && !run.stderr_truncated;
-            #[cfg(test)] if !passed { eprintln!("CRITIC_EXEC_FAILED status={:?} timed_out={} stdout_truncated={} stderr_truncated={} stdout={} stderr={}", run.status, run.timed_out, run.stdout_truncated, run.stderr_truncated, String::from_utf8_lossy(&run.stdout), String::from_utf8_lossy(&run.stderr)); }
+            let run =
+                self.run_sandboxed_command(&workspace, &executable, &[], &rustc, &sysroot, false)?;
+            let passed = run.status.success()
+                && !run.timed_out
+                && !run.stdout_truncated
+                && !run.stderr_truncated;
+            #[cfg(test)]
+            if !passed {
+                eprintln!("CRITIC_EXEC_FAILED status={:?} timed_out={} stdout_truncated={} stderr_truncated={} stdout={} stderr={}", run.status, run.timed_out, run.stdout_truncated, run.stderr_truncated, String::from_utf8_lossy(&run.stdout), String::from_utf8_lossy(&run.stderr));
+            }
             Ok(passed)
         })();
         let _ = std::fs::remove_dir_all(&workspace);
@@ -621,15 +750,22 @@ impl SandboxedAdversarialRunner for RootlessAdversarialRunner {
     ) -> Result<CriticExecution, Self::Error> {
         use std::io::{Error, ErrorKind};
         if language != "rust" {
-            return Err(Error::new(ErrorKind::InvalidInput, "rootless runner currently supports Rust only"));
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                "rootless runner currently supports Rust only",
+            ));
         }
         if candidate.is_empty() || !primary_tests.contains("#[test]") {
-            return Err(Error::new(ErrorKind::InvalidInput, "candidate and at least one primary #[test] are required"));
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                "candidate and at least one primary #[test] are required",
+            ));
         }
         let primary_source = format!("{candidate}\n{primary_tests}");
         let primary_passed = self.compile_test_harness(&primary_source, true, false)?;
         if !primary_passed {
-            #[cfg(test)] eprintln!("CRITIC_PRIMARY_FAILED");
+            #[cfg(test)]
+            eprintln!("CRITIC_PRIMARY_FAILED");
             return Ok(CriticExecution {
                 sandboxed: true,
                 primary_passed: false,
@@ -655,7 +791,11 @@ impl SandboxedAdversarialRunner for RootlessAdversarialRunner {
             if self.compile_test_harness(&probe_source, true, expect_borrow_rejection)? {
                 adversarial_passed += 1;
             } else {
-                #[cfg(test)] eprintln!("CRITIC_PROBE_FAILED index={} name={} expected={:?}", index, probe.name, probe.expected);
+                #[cfg(test)]
+                eprintln!(
+                    "CRITIC_PROBE_FAILED index={} name={} expected={:?}",
+                    index, probe.name, probe.expected
+                );
             }
         }
         Ok(CriticExecution {
@@ -671,7 +811,9 @@ impl SandboxedAdversarialRunner for RootlessAdversarialRunner {
 mod tests {
     use super::*;
 
-    struct MockRunner { fail_probe: Option<String> }
+    struct MockRunner {
+        fail_probe: Option<String>,
+    }
     impl sealed::Sealed for MockRunner {}
     impl SandboxedAdversarialRunner for MockRunner {
         type Error = &'static str;
@@ -682,7 +824,9 @@ mod tests {
             primary_tests: &str,
             probes: &[AdversarialProbe],
         ) -> Result<CriticExecution, Self::Error> {
-            let failed = self.fail_probe.as_deref()
+            let failed = self
+                .fail_probe
+                .as_deref()
                 .filter(|_| candidate.contains("brittle") || primary_tests.contains("fail"));
             Ok(CriticExecution {
                 sandboxed: true,
@@ -698,7 +842,8 @@ mod tests {
         let probes = synthesize_signature_probes(
             "rust",
             "fn parse_count(input: &str, limit: usize, values: &[u32]) -> Result<u32, ParseError>",
-        ).unwrap();
+        )
+        .unwrap();
         assert!(probes.iter().any(|p| p.kind == ProbeKind::EmptyInput));
         assert!(probes.iter().any(|p| p.kind == ProbeKind::ZeroBoundary));
         assert!(probes.iter().any(|p| p.kind == ProbeKind::MaxBoundary));
@@ -711,19 +856,31 @@ mod tests {
         let probes = synthesize_signature_probes(
             "rust",
             "fn update_and_read(input: &str, buffer: &mut String) -> usize",
-        ).unwrap();
+        )
+        .unwrap();
         assert!(probes.iter().any(|probe| {
             probe.name == "shared_and_mutable_alias_is_rejected"
                 && probe.expected == ExpectedOutcome::CompileRejected
-                && probe.source.contains("update_and_read(&_air_value, &mut _air_value)")
+                && probe
+                    .source
+                    .contains("update_and_read(&_air_value, &mut _air_value)")
         }));
     }
 
     #[test]
     fn rejects_overfitted_solution_when_adversarial_probe_fails() {
-        let runner = MockRunner { fail_probe: Some("overfit".into()) };
+        let runner = MockRunner {
+            fail_probe: Some("overfit".into()),
+        };
         assert!(matches!(
-            run_adversarial_critic(&runner, "rust", "parse a bounded count", "fn parse(input: &str) -> Result<u32, E>", "fn parse(input: &str) -> Result<u32, E> { /* brittle */ }", "#[test] fn primary() {}"),
+            run_adversarial_critic(
+                &runner,
+                "rust",
+                "parse a bounded count",
+                "fn parse(input: &str) -> Result<u32, E>",
+                "fn parse(input: &str) -> Result<u32, E> { /* brittle */ }",
+                "#[test] fn primary() {}"
+            ),
             Err(CriticError::Rejected)
         ));
     }
@@ -734,19 +891,43 @@ mod tests {
         let prompt = "parse a bounded count";
         let candidate = "fn parse(input: &str) -> Result<u32, E> { input.parse().map_err(|_| E) }";
         let proof = run_adversarial_critic(
-            &runner, "rust", prompt, "fn parse(input: &str) -> Result<u32, E>", candidate, "#[test] fn primary() {}"
-        ).unwrap();
+            &runner,
+            "rust",
+            prompt,
+            "fn parse(input: &str) -> Result<u32, E>",
+            candidate,
+            "#[test] fn primary() {}",
+        )
+        .unwrap();
         assert!(proof.is_sandboxed());
         assert!(proof.cases_passed() >= 2);
         assert!(proof.matches("rust", prompt, candidate));
-        assert!(!proof.matches("rust", prompt, "fn parse(input: &str) -> Result<u32, E> { /* brittle */ }"));
+        assert!(!proof.matches(
+            "rust",
+            prompt,
+            "fn parse(input: &str) -> Result<u32, E> { /* brittle */ }"
+        ));
         let path = std::env::temp_dir().join(format!("air-critic-{}.airw", std::process::id()));
         let _ = std::fs::remove_file(&path);
         let store = crate::distillation::OverlayStore::new(&path);
-        let verified = crate::distillation::Verification { compiler_clean: true, tests_passed: true };
-        assert_eq!(store.append_critically_verified("rust", prompt, candidate, verified, &proof).unwrap(), 1);
+        let verified = crate::distillation::Verification {
+            compiler_clean: true,
+            tests_passed: true,
+        };
+        assert_eq!(
+            store
+                .append_critically_verified("rust", prompt, candidate, verified, &proof)
+                .unwrap(),
+            1
+        );
         assert!(matches!(
-            store.append_critically_verified("rust", prompt, "fn parse(input: &str) -> Result<u32, E> { /* different */ }", verified, &proof),
+            store.append_critically_verified(
+                "rust",
+                prompt,
+                "fn parse(input: &str) -> Result<u32, E> { /* different */ }",
+                verified,
+                &proof
+            ),
             Err(crate::distillation::DistillationError::CriticRejected)
         ));
         std::fs::remove_file(path).unwrap();
@@ -758,16 +939,30 @@ mod tests {
         let root = std::env::temp_dir().join(format!("air-rootless-critic-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let runner = RootlessAdversarialRunner::new(root.join("scratch"));
-        let candidate = "pub fn clamp(value: u32) -> u32 { if value > u32::MAX { u32::MAX } else { value } }";
+        let candidate =
+            "pub fn clamp(value: u32) -> u32 { if value > u32::MAX { u32::MAX } else { value } }";
         let primary = "#[test] fn primary_normal_value() { assert_eq!(clamp(42), 42); }";
         let signature = "fn clamp(value: u32) -> u32";
         let probes = synthesize_signature_probes("rust", signature)
             .expect("integer signature should yield zero and max boundary probes");
-        let execution = runner.run_primary_and_adversarial("rust", candidate, primary, &probes)
-            .expect("rootless compiler and test processes should be launched under enforced limits");
-        assert!(execution.sandboxed, "critic runner did not confirm sandbox enforcement");
-        assert!(execution.primary_passed, "primary test did not compile and pass; see CRITIC_PRIMARY/COMPILE/EXEC diagnostics");
-        assert_eq!(execution.adversarial_total, probes.len(), "runner did not process every synthesized probe");
+        let execution = runner
+            .run_primary_and_adversarial("rust", candidate, primary, &probes)
+            .expect(
+                "rootless compiler and test processes should be launched under enforced limits",
+            );
+        assert!(
+            execution.sandboxed,
+            "critic runner did not confirm sandbox enforcement"
+        );
+        assert!(
+            execution.primary_passed,
+            "primary test did not compile and pass; see CRITIC_PRIMARY/COMPILE/EXEC diagnostics"
+        );
+        assert_eq!(
+            execution.adversarial_total,
+            probes.len(),
+            "runner did not process every synthesized probe"
+        );
         assert_eq!(
             execution.adversarial_passed,
             probes.len(),
@@ -777,8 +972,14 @@ mod tests {
         );
         // Preserve the end-to-end proof contract from PRs #35 and #49.
         let proof = run_adversarial_critic(
-            &runner, "rust", "clamp a u32 value safely", signature, candidate, primary,
-        ).expect("sandboxed primary and boundary tests should produce a candidate-bound proof");
+            &runner,
+            "rust",
+            "clamp a u32 value safely",
+            signature,
+            candidate,
+            primary,
+        )
+        .expect("sandboxed primary and boundary tests should produce a candidate-bound proof");
         assert!(proof.is_sandboxed());
         assert!(proof.cases_passed() >= 2);
         assert!(proof.matches("rust", "clamp a u32 value safely", candidate));
@@ -791,12 +992,30 @@ mod tests {
         impl sealed::Sealed for NotSandboxed {}
         impl SandboxedAdversarialRunner for NotSandboxed {
             type Error = &'static str;
-            fn run_primary_and_adversarial(&self, _l: &str, _c: &str, _p: &str, probes: &[AdversarialProbe]) -> Result<CriticExecution, Self::Error> {
-                Ok(CriticExecution { sandboxed: false, primary_passed: true, adversarial_passed: probes.len(), adversarial_total: probes.len() })
+            fn run_primary_and_adversarial(
+                &self,
+                _l: &str,
+                _c: &str,
+                _p: &str,
+                probes: &[AdversarialProbe],
+            ) -> Result<CriticExecution, Self::Error> {
+                Ok(CriticExecution {
+                    sandboxed: false,
+                    primary_passed: true,
+                    adversarial_passed: probes.len(),
+                    adversarial_total: probes.len(),
+                })
             }
         }
         assert!(matches!(
-            run_adversarial_critic(&NotSandboxed, "rust", "prompt", "fn f(x: u32) -> u32", "fn f(x:u32)->u32{x}", "test"),
+            run_adversarial_critic(
+                &NotSandboxed,
+                "rust",
+                "prompt",
+                "fn f(x: u32) -> u32",
+                "fn f(x:u32)->u32{x}",
+                "test"
+            ),
             Err(CriticError::Rejected)
         ));
     }

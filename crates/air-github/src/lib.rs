@@ -4,6 +4,7 @@
 //! shells out to git; its only subprocess fallback is `gh auth token`.
 
 pub mod auth;
+pub mod capabilities;
 pub mod client;
 pub mod error;
 pub mod issues;
@@ -11,7 +12,6 @@ pub mod policy;
 pub mod projects;
 pub mod pull_requests;
 pub mod repos;
-pub mod capabilities;
 pub mod stdio;
 
 pub use auth::{AuthToken, TokenSource};

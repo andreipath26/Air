@@ -99,14 +99,16 @@ impl std::fmt::Display for PlanError {
             Self::TooManyTasks => write!(f, "task plan exceeds task limit"),
             Self::DuplicateTask(id) => write!(f, "duplicate task {}", id.0),
             Self::MissingDependency { task, dependency } => {
-                write!(f, "task {} depends on missing task {}", task.0, dependency.0)
+                write!(
+                    f,
+                    "task {} depends on missing task {}",
+                    task.0, dependency.0
+                )
             }
             Self::SelfDependency(id) => write!(f, "task {} depends on itself", id.0),
-            Self::DuplicateDependency { task, dependency } => write!(
-                f,
-                "task {} repeats dependency {}",
-                task.0, dependency.0
-            ),
+            Self::DuplicateDependency { task, dependency } => {
+                write!(f, "task {} repeats dependency {}", task.0, dependency.0)
+            }
             Self::InvalidLimits(id) => write!(f, "task {} has invalid byte limits", id.0),
             Self::Cycle => write!(f, "task plan contains a dependency cycle"),
             Self::GoalTooLarge => write!(f, "task goal exceeds byte limit"),
@@ -303,9 +305,11 @@ pub struct TaskInput {
 
 impl TaskInput {
     pub fn encoded_len(&self) -> Option<usize> {
-        self.dependencies.iter().try_fold(self.goal.len(), |total, item| {
-            total.checked_add(2)?.checked_add(item.bytes.len())
-        })
+        self.dependencies
+            .iter()
+            .try_fold(self.goal.len(), |total, item| {
+                total.checked_add(2)?.checked_add(item.bytes.len())
+            })
     }
 }
 
@@ -364,11 +368,7 @@ impl CancellationToken {
 /// offline sandbox. The trait itself is only a contract; air-core does not
 /// create a `/dev/shm` workspace or claim process isolation.
 pub trait SandboxedTaskRunner {
-    fn run_sandboxed(
-        &mut self,
-        task: &TaskNode,
-        input: &TaskInput,
-    ) -> Result<Vec<u8>, String>;
+    fn run_sandboxed(&mut self, task: &TaskNode, input: &TaskInput) -> Result<Vec<u8>, String>;
 }
 
 /// Accepts or rejects a sandbox-produced result before it enters the checkpoint.
@@ -418,10 +418,13 @@ pub fn execute(
             .depends_on
             .iter()
             .filter_map(|dependency| {
-                checkpoint.artifacts.get(dependency).map(|bytes| DependencyArtifact {
-                    task_id: *dependency,
-                    bytes: bytes.clone(),
-                })
+                checkpoint
+                    .artifacts
+                    .get(dependency)
+                    .map(|bytes| DependencyArtifact {
+                        task_id: *dependency,
+                        bytes: bytes.clone(),
+                    })
             })
             .collect();
 
@@ -526,11 +529,7 @@ mod tests {
     }
 
     impl SandboxedTaskRunner for EchoRunner {
-        fn run_sandboxed(
-            &mut self,
-            task: &TaskNode,
-            input: &TaskInput,
-        ) -> Result<Vec<u8>, String> {
+        fn run_sandboxed(&mut self, task: &TaskNode, input: &TaskInput) -> Result<Vec<u8>, String> {
             self.calls.push((
                 task.id,
                 input.dependencies.iter().map(|item| item.task_id).collect(),
@@ -553,7 +552,12 @@ mod tests {
 
     struct AcceptAll;
     impl TaskOutputVerifier for AcceptAll {
-        fn verify(&self, _task: &TaskNode, _input: &TaskInput, _output: &[u8]) -> Result<(), String> {
+        fn verify(
+            &self,
+            _task: &TaskNode,
+            _input: &TaskInput,
+            _output: &[u8],
+        ) -> Result<(), String> {
             Ok(())
         }
     }
@@ -667,10 +671,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(resumed.status, ExecutionStatus::Complete);
-        assert_eq!(
-            resumed.completed_now,
-            vec![TaskId(3), TaskId(4)]
-        );
+        assert_eq!(resumed.completed_now, vec![TaskId(3), TaskId(4)]);
         assert_eq!(
             runner.calls.iter().map(|call| call.0).collect::<Vec<_>>(),
             vec![TaskId(1), TaskId(2), TaskId(3), TaskId(3), TaskId(4)]
@@ -698,7 +699,10 @@ mod tests {
         .unwrap();
         assert!(matches!(
             input_report.status,
-            ExecutionStatus::Failed { task_id: TaskId(1), .. }
+            ExecutionStatus::Failed {
+                task_id: TaskId(1),
+                ..
+            }
         ));
         assert!(runner.calls.is_empty());
 
@@ -721,7 +725,10 @@ mod tests {
         .unwrap();
         assert!(matches!(
             output_report.status,
-            ExecutionStatus::Failed { task_id: TaskId(1), .. }
+            ExecutionStatus::Failed {
+                task_id: TaskId(1),
+                ..
+            }
         ));
         assert!(output_report.checkpoint.artifact(TaskId(1)).is_none());
     }

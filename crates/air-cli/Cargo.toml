@@ -10,6 +10,7 @@ air-slm = { path = "../air-slm", optional = true }
 [features]
 default = []
 hybrid = ["dep:air-slm"]
+track-b = ["air-core/track-b"]
 
 [dependencies.serde_json]
 version = "1"

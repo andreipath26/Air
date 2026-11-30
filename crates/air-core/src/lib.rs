@@ -1,84 +1,147 @@
 //! Research prototype; no general intelligence implementation yet.
 pub mod store;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Representation { Fact, Concept, Procedure, Pattern, StateMachine, Neural }
+pub enum Representation {
+    Fact,
+    Concept,
+    Procedure,
+    Pattern,
+    StateMachine,
+    Neural,
+}
 #[derive(Debug, Clone, Copy)]
-pub struct Budget { pub max_bytes: u64, pub max_steps: u64 }
-impl Budget { pub fn permits(&self, bytes: u64, steps: u64) -> bool { bytes <= self.max_bytes && steps <= self.max_steps } }
+pub struct Budget {
+    pub max_bytes: u64,
+    pub max_steps: u64,
+}
+impl Budget {
+    pub fn permits(&self, bytes: u64, steps: u64) -> bool {
+        bytes <= self.max_bytes && steps <= self.max_steps
+    }
+}
 #[cfg(test)]
-mod tests { use super::*; #[test] fn budget_boundaries() { let b = Budget { max_bytes: 1024, max_steps: 10 }; assert!(b.permits(1024,10)); assert!(!b.permits(1025,10)); assert!(!b.permits(1024,11)); } }
+mod tests {
+    use super::*;
+    #[test]
+    fn budget_boundaries() {
+        let b = Budget {
+            max_bytes: 1024,
+            max_steps: 10,
+        };
+        assert!(b.permits(1024, 10));
+        assert!(!b.permits(1025, 10));
+        assert!(!b.permits(1024, 11));
+    }
+}
 
-pub mod indexed;
-pub mod router;
+#[cfg(feature = "track-b")]
 pub mod curate;
+pub mod indexed;
+#[cfg(feature = "track-b")]
+pub mod router;
 
+#[cfg(feature = "track-b")]
 pub mod model;
+#[cfg(feature = "track-b")]
 pub mod reasoning;
 
-pub mod cognition;
-pub mod skills;
+#[cfg(feature = "track-b")]
 pub mod associative;
+#[cfg(feature = "track-b")]
+pub mod cognition;
+#[cfg(feature = "track-b")]
 pub mod evidence;
+#[cfg(feature = "track-b")]
 pub mod language;
+pub mod skills;
 
-pub mod policy;
-pub mod engine;
-pub mod synthesis;
+#[cfg(feature = "track-b")]
 pub mod deduction;
+#[cfg(feature = "track-b")]
+pub mod engine;
+pub mod policy;
+#[cfg(feature = "track-b")]
+pub mod synthesis;
 
-pub mod consolidation;
+#[cfg(feature = "track-b")]
 pub mod causal;
-pub mod probability;
+pub mod consolidation;
+#[cfg(feature = "track-b")]
 pub mod packages;
+#[cfg(feature = "track-b")]
+pub mod probability;
 
-pub mod plan;
-pub mod temporal;
+#[cfg(feature = "track-b")]
 pub mod compact;
-pub mod verification;
+#[cfg(feature = "track-b")]
 pub mod evaluation;
+#[cfg(feature = "track-b")]
+pub mod plan;
+#[cfg(feature = "track-b")]
+pub mod temporal;
+pub mod verification;
 
+#[cfg(feature = "track-b")]
 pub mod dataflow;
+#[cfg(feature = "track-b")]
 pub mod prediction;
-pub mod weightless;
+#[cfg(feature = "track-b")]
 pub mod runtime;
+#[cfg(feature = "track-b")]
+pub mod weightless;
 
-pub mod learned_router;
-pub mod revision;
+#[cfg(feature = "track-b")]
 pub mod diagnostics;
+#[cfg(feature = "track-b")]
+pub mod learned_router;
+#[cfg(feature = "track-b")]
+pub mod revision;
 
+#[cfg(feature = "track-b")]
 pub mod amt;
+#[cfg(feature = "track-b")]
 pub mod checkpoint;
 
-pub mod amt_knowledge;
+#[cfg(feature = "track-b")]
 pub mod amt_classification;
+#[cfg(feature = "track-b")]
+pub mod amt_knowledge;
 
+#[cfg(feature = "track-b")]
 pub mod intelligence_package;
 
+#[cfg(feature = "track-b")]
 pub mod elicitation;
 
-pub mod lexical;
+#[cfg(feature = "track-b")]
 pub mod classifier_package;
+#[cfg(feature = "track-b")]
+pub mod lexical;
+#[cfg(feature = "track-b")]
 pub mod representation_selection;
 
+#[cfg(feature = "track-b")]
 pub mod discovery;
+#[cfg(feature = "track-b")]
 pub mod prefetch;
 
+#[cfg(feature = "track-b")]
 pub mod factual;
 
 pub mod coding;
 pub mod python_repairs;
 
-pub mod distillation;
 pub mod ast_index;
 pub mod dependency_slice;
+pub mod distillation;
 
 pub mod compiler_repair;
 
-pub mod patch;
 pub mod incremental_syntax;
+pub mod patch;
 pub mod sandbox;
-pub mod systems_language;
 pub mod systems_diagnostics;
+pub mod systems_language;
 
 pub mod systems_dependency;
 
@@ -90,8 +153,8 @@ pub mod invariants;
 
 pub mod enterprise_languages;
 
-pub mod github_policy;
 pub mod ci_diagnostics;
+pub mod github_policy;
 
 pub mod hot_swap;
 
