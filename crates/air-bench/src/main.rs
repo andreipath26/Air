@@ -1,17 +1,52 @@
+mod cases;
+mod gauntlet;
+
+use air_slm::ModelFamily;
+use gauntlet::{run_gauntlet, AblationMode};
 use std::{hint::black_box, time::Instant};
+
+fn parse_model_family(s: Option<&str>) -> ModelFamily {
+    match s {
+        Some("gemma4") | Some("gemma-4-e2b") => ModelFamily::Gemma4E2b,
+        Some("smollm3") | Some("smollm3-3b") => ModelFamily::SmolLm3B,
+        _ => ModelFamily::Qwen25Coder7B,
+    }
+}
+
 fn main() {
-    if std::env::args().nth(1).as_deref() == Some("retrieval") {
+    let arg1 = std::env::args().nth(1);
+    if arg1.as_deref() == Some("retrieval") {
         if let Err(e) = retrieval() {
             eprintln!("{e}");
             std::process::exit(2);
         }
         return;
     }
-    let n: u64 = match std::env::args()
-        .nth(1)
-        .unwrap_or_else(|| "100000".into())
-        .parse()
-    {
+    if arg1.as_deref() == Some("gauntlet") {
+        let mode_str = std::env::args()
+            .nth(2)
+            .unwrap_or_else(|| "air-native".into());
+        let mode = match AblationMode::parse(&mode_str) {
+            Ok(m) => m,
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(2);
+            }
+        };
+        let family_arg = std::env::args().nth(3);
+        let family = parse_model_family(family_arg.as_deref());
+        let report = run_gauntlet(mode, family);
+        match serde_json::to_string_pretty(&report) {
+            Ok(json) => println!("{json}"),
+            Err(e) => {
+                eprintln!("failed to serialize gauntlet report: {e}");
+                std::process::exit(2);
+            }
+        }
+        return;
+    }
+
+    let n: u64 = match arg1.unwrap_or_else(|| "100000".into()).parse() {
         Ok(n) if n > 0 => n,
         _ => {
             eprintln!("Expected positive iteration count");
@@ -84,6 +119,9 @@ fn retrieval() -> air_core::indexed::Result<()> {
         black_box(r);
     }
     let memory = start.elapsed().as_nanos();
-    println!("{{\"kind\":\"synthetic_retrieval\",\"records\":{n},\"queries\":{queries},\"disk_build_ns\":{disk_build},\"memory_build_ns\":{memory_build},\"disk_query_ns\":{disk},\"memory_query_ns\":{memory},\"db_bytes\":{}}}",std::fs::metadata(path)?.len());
+    println!(
+        "{{\"kind\":\"synthetic_retrieval\",\"records\":{n},\"queries\":{queries},\"disk_build_ns\":{disk_build},\"memory_build_ns\":{memory_build},\"disk_query_ns\":{disk},\"memory_query_ns\":{memory},\"db_bytes\":{}}}",
+        std::fs::metadata(path)?.len()
+    );
     Ok(())
 }
