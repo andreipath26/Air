@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "protocol_id": "g01-g02-code-v1",
+  "status": "frozen_awaiting_dell_hardware_run",
+  "target_hardware": {
+    "machine": "Dell Latitude 7490",
+    "cpu": "Intel Core i7-8650U (4 cores / 8 threads)",
+    "ram_gb": 16,
+    "storage": "NVMe",
+    "dgpu": "none",
+    "energy_boundary": "Intel RAPL (/sys/class/powercap/intel-rapl)"
+  },
+  "pinned_baselines": [
+    {
+      "role": "primary_7b_baseline",
+      "model_id": "Qwen/Qwen2.5-Coder-7B-Instruct-GGUF",
+      "quantization": "Q4_K_M",
+      "inference_engine": "ggml-org/llama.cpp (llama-server, CPU-only, -t 4, -c 2048, temp=0)"
+    },
+    {
+      "role": "control_3b_baseline",
+      "model_id": "Qwen/Qwen2.5-Coder-3B-Instruct-GGUF",
+      "quantization": "Q4_K_M",
+      "inference_engine": "ggml-org/llama.cpp (llama-server, CPU-only, -t 4, -c 2048, temp=0)"
+    },
+    {
+      "role": "cloud_dev_ablation_only",
+      "model_id": "unsloth/gemma-4-E2B-it-GGUF",
+      "quantization": "Q4_K_M",
+      "note": "Used on 2-vCPU cloud VM only; NOT a substitute for Dell Latitude 7490 Qwen2.5-Coder baselines."
+    }
+  ],
+  "suites": {
+    "30_case_gauntlet": {
+      "command": "air-bench gauntlet <mode> [model]",
+      "cases": 30,
+      "rust_cases": 15,
+      "python_cases": 15,
+      "oracle": "/dev/shm rustc --edition 2021 + python3"
+    },
+    "240_case_g01_code": {
+      "command": "air-bench gauntlet-240 <mode> [model]",
+      "cases": 240,
+      "categories": {
+        "specification_generation": 50,
+        "compiler_repair": 50,
+        "refactoring_migration": 50,
+        "algorithm_composition": 50,
+        "unsupported_out_of_scope": 40
+      },
+      "oracle": "/dev/shm rustc --edition 2021 + python3"
+    },
+    "20_case_novel_held_out": {
+      "command": "air-bench gauntlet-novel <mode> [model]",
+      "cases": 20,
+      "rust_cases": 10,
+      "python_cases": 10,
+      "airw_rules_matched": 0,
+      "purpose": "Out-of-distribution generalization test with zero tailored .airw rules"
+    }
+  },
+  "gates": {
+    "G01-Code": {
+      "status": "open",
+      "criteria": {
+        "in_scope_pass_at_1_min": 0.90,
+        "relative_to_pinned_baseline_min": 0.95,
+        "per_category_min": 0.80,
+        "abstention_accuracy_min": 0.95
+      }
+    },
+    "G02-Code": {
+      "status": "open",
+      "criteria": {
+        "throughput_multiplier_min": 2.0,
+        "whole_system_peak_ram_reduction_min": 0.50,
+        "energy_per_correct_task_reduction_min": 0.50
+      }
+    },
+    "P22-Code": {
+      "status": "open",
+      "criteria": {
+        "dell_hardware_verified": true,
+        "air_only_zero_weights_verified": true
+      }
+    }
+  }
+}

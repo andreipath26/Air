@@ -1,0 +1,2462 @@
+{
+  "format": 1,
+  "scope": "Track A native coding intelligence backlog",
+  "as_of": "2026-11-28",
+  "status_semantics": "unassessed means not yet mapped to verified implementation; not a claim of absence or completion",
+  "requirement_count": 406,
+  "existing_gates": [
+    "G01-Code",
+    "G02-Code",
+    "P22 coding"
+  ],
+  "requirements": [
+    {
+      "id": "A01",
+      "domain": "1. Fundamental architectural problems",
+      "requirement": "Whole-task delegation to Qwen → native-first decomposition and synthesis",
+      "status": "unassessed",
+      "priority": "critical"
+    },
+    {
+      "id": "A02",
+      "domain": "1. Fundamental architectural problems",
+      "requirement": "AIRW largely stores rules, artifacts and examples → executable compositional intelligence",
+      "status": "unassessed",
+      "priority": "critical"
+    },
+    {
+      "id": "A03",
+      "domain": "1. Fundamental architectural problems",
+      "requirement": "Keyword matching substitutes for understanding → trainable semantic interpretation",
+      "status": "unassessed",
+      "priority": "critical"
+    },
+    {
+      "id": "A04",
+      "domain": "1. Fundamental architectural problems",
+      "requirement": "Isolated capabilities → unified intelligence execution",
+      "status": "unassessed",
+      "priority": "critical"
+    },
+    {
+      "id": "A05",
+      "domain": "1. Fundamental architectural problems",
+      "requirement": "Exact retrieval mistaken for intelligence → separate retrieval, reasoning and synthesis",
+      "status": "unassessed",
+      "priority": "critical"
+    },
+    {
+      "id": "A06",
+      "domain": "1. Fundamental architectural problems",
+      "requirement": "No general capability composition → hierarchical computational composition",
+      "status": "unassessed",
+      "priority": "critical"
+    },
+    {
+      "id": "A07",
+      "domain": "1. Fundamental architectural problems",
+      "requirement": "Narrow experimental learning → generalized acquisition",
+      "status": "unassessed",
+      "priority": "critical"
+    },
+    {
+      "id": "A08",
+      "domain": "1. Fundamental architectural problems",
+      "requirement": "Incomplete software behavior representation → typed executable program representations",
+      "status": "unassessed",
+      "priority": "critical"
+    },
+    {
+      "id": "A09",
+      "domain": "1. Fundamental architectural problems",
+      "requirement": "Insufficient independent validation → compiler, behavioral and semantic verification",
+      "status": "unassessed",
+      "priority": "critical"
+    },
+    {
+      "id": "A10",
+      "domain": "1. Fundamental architectural problems",
+      "requirement": "No demonstrated generalization → held-out coding benchmarks",
+      "status": "unassessed",
+      "priority": "critical"
+    },
+    {
+      "id": "A11",
+      "domain": "1. Fundamental architectural problems",
+      "requirement": "Whole-task neural fallback → optional escalation of individual unresolved operations",
+      "status": "unassessed",
+      "priority": "high"
+    },
+    {
+      "id": "A12",
+      "domain": "1. Fundamental architectural problems",
+      "requirement": "External model speed dependence → native non-autoregressive execution",
+      "status": "unassessed",
+      "priority": "critical"
+    },
+    {
+      "id": "W01",
+      "domain": "2. Alternative intelligence representation — AIRW 2.0",
+      "requirement": "Typed computational intermediate representation (IR) — language-independent operations",
+      "status": "unassessed"
+    },
+    {
+      "id": "W02",
+      "domain": "2. Alternative intelligence representation — AIRW 2.0",
+      "requirement": "Compact operation encoding — reduce memory",
+      "status": "unassessed"
+    },
+    {
+      "id": "W03",
+      "domain": "2. Alternative intelligence representation — AIRW 2.0",
+      "requirement": "Executable instruction graphs — relationships between operations",
+      "status": "unassessed"
+    },
+    {
+      "id": "W04",
+      "domain": "2. Alternative intelligence representation — AIRW 2.0",
+      "requirement": "Parameterized capabilities — generalize across inputs",
+      "status": "unassessed"
+    },
+    {
+      "id": "W05",
+      "domain": "2. Alternative intelligence representation — AIRW 2.0",
+      "requirement": "Hierarchical capability composition — build complex operations from simple ones",
+      "status": "unassessed"
+    },
+    {
+      "id": "W06",
+      "domain": "2. Alternative intelligence representation — AIRW 2.0",
+      "requirement": "Typed input/output contracts — prevent incompatible compositions",
+      "status": "unassessed"
+    },
+    {
+      "id": "W07",
+      "domain": "2. Alternative intelligence representation — AIRW 2.0",
+      "requirement": "Preconditions and postconditions — operation validity",
+      "status": "unassessed"
+    },
+    {
+      "id": "W08",
+      "domain": "2. Alternative intelligence representation — AIRW 2.0",
+      "requirement": "State-transition representation — changing behavior",
+      "status": "unassessed"
+    },
+    {
+      "id": "W09",
+      "domain": "2. Alternative intelligence representation — AIRW 2.0",
+      "requirement": "Control-flow graphs — branches and loops",
+      "status": "unassessed"
+    },
+    {
+      "id": "W10",
+      "domain": "2. Alternative intelligence representation — AIRW 2.0",
+      "requirement": "Dataflow graphs — computation dependencies",
+      "status": "unassessed"
+    },
+    {
+      "id": "W11",
+      "domain": "2. Alternative intelligence representation — AIRW 2.0",
+      "requirement": "Semantic relationships — concepts and computational behavior",
+      "status": "unassessed"
+    },
+    {
+      "id": "W12",
+      "domain": "2. Alternative intelligence representation — AIRW 2.0",
+      "requirement": "Learned activation parameters — select relevant capabilities",
+      "status": "unassessed"
+    },
+    {
+      "id": "W13",
+      "domain": "2. Alternative intelligence representation — AIRW 2.0",
+      "requirement": "Capability dependency graphs — supporting intelligence",
+      "status": "unassessed"
+    },
+    {
+      "id": "W14",
+      "domain": "2. Alternative intelligence representation — AIRW 2.0",
+      "requirement": "Shared subexpression representation — avoid duplication",
+      "status": "unassessed"
+    },
+    {
+      "id": "W15",
+      "domain": "2. Alternative intelligence representation — AIRW 2.0",
+      "requirement": "Bytecode compilation — execute intelligence directly",
+      "status": "unassessed"
+    },
+    {
+      "id": "W16",
+      "domain": "2. Alternative intelligence representation — AIRW 2.0",
+      "requirement": "Memory-mapped executable sections — selective loading",
+      "status": "unassessed"
+    },
+    {
+      "id": "W17",
+      "domain": "2. Alternative intelligence representation — AIRW 2.0",
+      "requirement": "Capability versioning — incremental learning",
+      "status": "unassessed"
+    },
+    {
+      "id": "W18",
+      "domain": "2. Alternative intelligence representation — AIRW 2.0",
+      "requirement": "Evidence-bound capability metadata — validation provenance",
+      "status": "unassessed"
+    },
+    {
+      "id": "W19",
+      "domain": "2. Alternative intelligence representation — AIRW 2.0",
+      "requirement": "Capability compression and consolidation — growth control",
+      "status": "unassessed"
+    },
+    {
+      "id": "W20",
+      "domain": "2. Alternative intelligence representation — AIRW 2.0",
+      "requirement": "Cross-language representations — learn once, lower to many languages",
+      "status": "unassessed"
+    },
+    {
+      "id": "W21",
+      "domain": "2. Alternative intelligence representation — AIRW 2.0",
+      "requirement": "Representation optimizer — cheapest suitable representation",
+      "status": "unassessed"
+    },
+    {
+      "id": "W22",
+      "domain": "2. Alternative intelligence representation — AIRW 2.0",
+      "requirement": "Portable architecture-independent encoding — hardware portability",
+      "status": "unassessed"
+    },
+    {
+      "id": "S01",
+      "domain": "3. Native semantic understanding",
+      "requirement": "Native tokenizer and lexical analysis",
+      "status": "unassessed"
+    },
+    {
+      "id": "S02",
+      "domain": "3. Native semantic understanding",
+      "requirement": "Morphological understanding",
+      "status": "unassessed"
+    },
+    {
+      "id": "S03",
+      "domain": "3. Native semantic understanding",
+      "requirement": "Syntactic parsing",
+      "status": "unassessed"
+    },
+    {
+      "id": "S04",
+      "domain": "3. Native semantic understanding",
+      "requirement": "Semantic role extraction",
+      "status": "unassessed"
+    },
+    {
+      "id": "S05",
+      "domain": "3. Native semantic understanding",
+      "requirement": "Programming concept vocabulary",
+      "status": "unassessed"
+    },
+    {
+      "id": "S06",
+      "domain": "3. Native semantic understanding",
+      "requirement": "Trainable semantic encoder",
+      "status": "unassessed"
+    },
+    {
+      "id": "S07",
+      "domain": "3. Native semantic understanding",
+      "requirement": "Synonym and paraphrase recognition",
+      "status": "unassessed"
+    },
+    {
+      "id": "S08",
+      "domain": "3. Native semantic understanding",
+      "requirement": "Intent classification",
+      "status": "unassessed"
+    },
+    {
+      "id": "S09",
+      "domain": "3. Native semantic understanding",
+      "requirement": "Multi-intent request recognition",
+      "status": "unassessed"
+    },
+    {
+      "id": "S10",
+      "domain": "3. Native semantic understanding",
+      "requirement": "Entity and variable extraction",
+      "status": "unassessed"
+    },
+    {
+      "id": "S11",
+      "domain": "3. Native semantic understanding",
+      "requirement": "Numerical constraint extraction",
+      "status": "unassessed"
+    },
+    {
+      "id": "S12",
+      "domain": "3. Native semantic understanding",
+      "requirement": "Negation and exclusion understanding",
+      "status": "unassessed"
+    },
+    {
+      "id": "S13",
+      "domain": "3. Native semantic understanding",
+      "requirement": "Requirement prioritization",
+      "status": "unassessed"
+    },
+    {
+      "id": "S14",
+      "domain": "3. Native semantic understanding",
+      "requirement": "Explicit versus implicit requirement separation",
+      "status": "unassessed"
+    },
+    {
+      "id": "S15",
+      "domain": "3. Native semantic understanding",
+      "requirement": "Ambiguity detection",
+      "status": "unassessed"
+    },
+    {
+      "id": "S16",
+      "domain": "3. Native semantic understanding",
+      "requirement": "Reference resolution across conversation turns",
+      "status": "unassessed"
+    },
+    {
+      "id": "S17",
+      "domain": "3. Native semantic understanding",
+      "requirement": "Context-dependent interpretation",
+      "status": "unassessed"
+    },
+    {
+      "id": "S18",
+      "domain": "3. Native semantic understanding",
+      "requirement": "Natural-language-to-typed-IR translation",
+      "status": "unassessed"
+    },
+    {
+      "id": "S19",
+      "domain": "3. Native semantic understanding",
+      "requirement": "Confidence calibration",
+      "status": "unassessed"
+    },
+    {
+      "id": "S20",
+      "domain": "3. Native semantic understanding",
+      "requirement": "Unknown concept detection",
+      "status": "unassessed"
+    },
+    {
+      "id": "S21",
+      "domain": "3. Native semantic understanding",
+      "requirement": "Multilingual request interpretation",
+      "status": "unassessed"
+    },
+    {
+      "id": "S22",
+      "domain": "3. Native semantic understanding",
+      "requirement": "Semantic generalization to unfamiliar phrasing",
+      "status": "unassessed"
+    },
+    {
+      "id": "S23",
+      "domain": "3. Native semantic understanding",
+      "requirement": "Incremental semantic learning",
+      "status": "unassessed"
+    },
+    {
+      "id": "S24",
+      "domain": "3. Native semantic understanding",
+      "requirement": "Requirement coverage tracking",
+      "status": "unassessed"
+    },
+    {
+      "id": "C01",
+      "domain": "4. Computational primitives and executable concepts",
+      "requirement": "Arithmetic — addition, subtraction, multiplication, division, modulo",
+      "status": "unassessed"
+    },
+    {
+      "id": "C02",
+      "domain": "4. Computational primitives and executable concepts",
+      "requirement": "Numerical functions — rounding, logarithms, powers, interpolation",
+      "status": "unassessed"
+    },
+    {
+      "id": "C03",
+      "domain": "4. Computational primitives and executable concepts",
+      "requirement": "Boolean logic — AND, OR, NOT, XOR, implication",
+      "status": "unassessed"
+    },
+    {
+      "id": "C04",
+      "domain": "4. Computational primitives and executable concepts",
+      "requirement": "Comparisons — equality, ordering, range checks",
+      "status": "unassessed"
+    },
+    {
+      "id": "C05",
+      "domain": "4. Computational primitives and executable concepts",
+      "requirement": "Variables — declaration, assignment, scope, mutation",
+      "status": "unassessed"
+    },
+    {
+      "id": "C06",
+      "domain": "4. Computational primitives and executable concepts",
+      "requirement": "Conditional execution — if, else, match, switch",
+      "status": "unassessed"
+    },
+    {
+      "id": "C07",
+      "domain": "4. Computational primitives and executable concepts",
+      "requirement": "Iteration — for, while, iterators",
+      "status": "unassessed"
+    },
+    {
+      "id": "C08",
+      "domain": "4. Computational primitives and executable concepts",
+      "requirement": "Functions — parameters, returns, invocation",
+      "status": "unassessed"
+    },
+    {
+      "id": "C09",
+      "domain": "4. Computational primitives and executable concepts",
+      "requirement": "Recursion — base cases, recursive calls",
+      "status": "unassessed"
+    },
+    {
+      "id": "C10",
+      "domain": "4. Computational primitives and executable concepts",
+      "requirement": "Collections — arrays, lists, sets, maps, tuples",
+      "status": "unassessed"
+    },
+    {
+      "id": "C11",
+      "domain": "4. Computational primitives and executable concepts",
+      "requirement": "Collection transformations — map, filter, reduce, partition",
+      "status": "unassessed"
+    },
+    {
+      "id": "C12",
+      "domain": "4. Computational primitives and executable concepts",
+      "requirement": "Searching — linear, binary, indexed",
+      "status": "unassessed"
+    },
+    {
+      "id": "C13",
+      "domain": "4. Computational primitives and executable concepts",
+      "requirement": "Sorting — comparison-based and specialized",
+      "status": "unassessed"
+    },
+    {
+      "id": "C14",
+      "domain": "4. Computational primitives and executable concepts",
+      "requirement": "Strings — splitting, joining, matching, parsing",
+      "status": "unassessed"
+    },
+    {
+      "id": "C15",
+      "domain": "4. Computational primitives and executable concepts",
+      "requirement": "Data structures — stacks, queues, trees, graphs, heaps",
+      "status": "unassessed"
+    },
+    {
+      "id": "C16",
+      "domain": "4. Computational primitives and executable concepts",
+      "requirement": "Spatial operations — coordinates, vectors, distances, grids",
+      "status": "unassessed"
+    },
+    {
+      "id": "C17",
+      "domain": "4. Computational primitives and executable concepts",
+      "requirement": "Geometry — intersection, containment, collision",
+      "status": "unassessed"
+    },
+    {
+      "id": "C18",
+      "domain": "4. Computational primitives and executable concepts",
+      "requirement": "State machines — states, transitions, guards",
+      "status": "unassessed"
+    },
+    {
+      "id": "C19",
+      "domain": "4. Computational primitives and executable concepts",
+      "requirement": "Events — handlers, dispatch, subscriptions",
+      "status": "unassessed"
+    },
+    {
+      "id": "C20",
+      "domain": "4. Computational primitives and executable concepts",
+      "requirement": "Time — timers, scheduling, intervals",
+      "status": "unassessed"
+    },
+    {
+      "id": "C21",
+      "domain": "4. Computational primitives and executable concepts",
+      "requirement": "Randomness — sampling, shuffling, constrained selection",
+      "status": "unassessed"
+    },
+    {
+      "id": "C22",
+      "domain": "4. Computational primitives and executable concepts",
+      "requirement": "Error handling — exceptions, results, recovery",
+      "status": "unassessed"
+    },
+    {
+      "id": "C23",
+      "domain": "4. Computational primitives and executable concepts",
+      "requirement": "Filesystem — reading, writing, traversal",
+      "status": "unassessed"
+    },
+    {
+      "id": "C24",
+      "domain": "4. Computational primitives and executable concepts",
+      "requirement": "Serialization — JSON, XML, binary formats",
+      "status": "unassessed"
+    },
+    {
+      "id": "C25",
+      "domain": "4. Computational primitives and executable concepts",
+      "requirement": "Networking — protocol abstractions and bounded communication",
+      "status": "unassessed"
+    },
+    {
+      "id": "C26",
+      "domain": "4. Computational primitives and executable concepts",
+      "requirement": "Database operations — queries, transactions, indexing",
+      "status": "unassessed"
+    },
+    {
+      "id": "C27",
+      "domain": "4. Computational primitives and executable concepts",
+      "requirement": "Concurrency — threads, synchronization, asynchronous tasks",
+      "status": "unassessed"
+    },
+    {
+      "id": "C28",
+      "domain": "4. Computational primitives and executable concepts",
+      "requirement": "Resource management — allocation, ownership, cleanup",
+      "status": "unassessed"
+    },
+    {
+      "id": "C29",
+      "domain": "4. Computational primitives and executable concepts",
+      "requirement": "Graphics — shapes, rendering, coordinate transformations",
+      "status": "unassessed"
+    },
+    {
+      "id": "C30",
+      "domain": "4. Computational primitives and executable concepts",
+      "requirement": "UI components — layouts, controls, event binding",
+      "status": "unassessed"
+    },
+    {
+      "id": "C31",
+      "domain": "4. Computational primitives and executable concepts",
+      "requirement": "Input handling — keyboard, mouse, touch",
+      "status": "unassessed"
+    },
+    {
+      "id": "C32",
+      "domain": "4. Computational primitives and executable concepts",
+      "requirement": "Optimization algorithms — search, constraint solving, scheduling",
+      "status": "unassessed"
+    },
+    {
+      "id": "C33",
+      "domain": "4. Computational primitives and executable concepts",
+      "requirement": "Object-oriented structures — classes, interfaces, encapsulation",
+      "status": "unassessed"
+    },
+    {
+      "id": "C34",
+      "domain": "4. Computational primitives and executable concepts",
+      "requirement": "Functional programming — closures, higher-order functions, immutable transformations",
+      "status": "unassessed"
+    },
+    {
+      "id": "C35",
+      "domain": "4. Computational primitives and executable concepts",
+      "requirement": "Systems programming — memory, buffers, process abstractions",
+      "status": "unassessed"
+    },
+    {
+      "id": "C36",
+      "domain": "4. Computational primitives and executable concepts",
+      "requirement": "Testing — assertions, fixtures, property checks",
+      "status": "unassessed"
+    },
+    {
+      "id": "C37",
+      "domain": "4. Computational primitives and executable concepts",
+      "requirement": "Security primitives — input validation, authorization, safe resource boundaries",
+      "status": "unassessed"
+    },
+    {
+      "id": "R01",
+      "domain": "5. Native reasoning and planning engine",
+      "requirement": "Goal representation",
+      "status": "unassessed"
+    },
+    {
+      "id": "R02",
+      "domain": "5. Native reasoning and planning engine",
+      "requirement": "Hierarchical task decomposition",
+      "status": "unassessed"
+    },
+    {
+      "id": "R03",
+      "domain": "5. Native reasoning and planning engine",
+      "requirement": "Subgoal identification",
+      "status": "unassessed"
+    },
+    {
+      "id": "R04",
+      "domain": "5. Native reasoning and planning engine",
+      "requirement": "Dependency resolution",
+      "status": "unassessed"
+    },
+    {
+      "id": "R05",
+      "domain": "5. Native reasoning and planning engine",
+      "requirement": "Forward reasoning",
+      "status": "unassessed"
+    },
+    {
+      "id": "R06",
+      "domain": "5. Native reasoning and planning engine",
+      "requirement": "Backward reasoning",
+      "status": "unassessed"
+    },
+    {
+      "id": "R07",
+      "domain": "5. Native reasoning and planning engine",
+      "requirement": "Deductive reasoning",
+      "status": "unassessed"
+    },
+    {
+      "id": "R08",
+      "domain": "5. Native reasoning and planning engine",
+      "requirement": "Inductive reasoning",
+      "status": "unassessed"
+    },
+    {
+      "id": "R09",
+      "domain": "5. Native reasoning and planning engine",
+      "requirement": "Abductive reasoning",
+      "status": "unassessed"
+    },
+    {
+      "id": "R10",
+      "domain": "5. Native reasoning and planning engine",
+      "requirement": "Constraint propagation",
+      "status": "unassessed"
+    },
+    {
+      "id": "R11",
+      "domain": "5. Native reasoning and planning engine",
+      "requirement": "Constraint satisfaction",
+      "status": "unassessed"
+    },
+    {
+      "id": "R12",
+      "domain": "5. Native reasoning and planning engine",
+      "requirement": "Symbolic search",
+      "status": "unassessed"
+    },
+    {
+      "id": "R13",
+      "domain": "5. Native reasoning and planning engine",
+      "requirement": "Candidate ranking",
+      "status": "unassessed"
+    },
+    {
+      "id": "R14",
+      "domain": "5. Native reasoning and planning engine",
+      "requirement": "Alternative algorithm selection",
+      "status": "unassessed"
+    },
+    {
+      "id": "R15",
+      "domain": "5. Native reasoning and planning engine",
+      "requirement": "Planning under resource constraints",
+      "status": "unassessed"
+    },
+    {
+      "id": "R16",
+      "domain": "5. Native reasoning and planning engine",
+      "requirement": "Backtracking",
+      "status": "unassessed"
+    },
+    {
+      "id": "R17",
+      "domain": "5. Native reasoning and planning engine",
+      "requirement": "Contradiction detection",
+      "status": "unassessed"
+    },
+    {
+      "id": "R18",
+      "domain": "5. Native reasoning and planning engine",
+      "requirement": "Causal reasoning about program behavior",
+      "status": "unassessed"
+    },
+    {
+      "id": "R19",
+      "domain": "5. Native reasoning and planning engine",
+      "requirement": "Counterexample-guided refinement",
+      "status": "unassessed"
+    },
+    {
+      "id": "R20",
+      "domain": "5. Native reasoning and planning engine",
+      "requirement": "Complexity estimation",
+      "status": "unassessed"
+    },
+    {
+      "id": "R21",
+      "domain": "5. Native reasoning and planning engine",
+      "requirement": "Algorithmic cost estimation",
+      "status": "unassessed"
+    },
+    {
+      "id": "R22",
+      "domain": "5. Native reasoning and planning engine",
+      "requirement": "Plan optimization",
+      "status": "unassessed"
+    },
+    {
+      "id": "R23",
+      "domain": "5. Native reasoning and planning engine",
+      "requirement": "Cross-domain capability composition",
+      "status": "unassessed"
+    },
+    {
+      "id": "R24",
+      "domain": "5. Native reasoning and planning engine",
+      "requirement": "Reasoning trace generation",
+      "status": "unassessed"
+    },
+    {
+      "id": "R25",
+      "domain": "5. Native reasoning and planning engine",
+      "requirement": "Bounded self-correction",
+      "status": "unassessed"
+    },
+    {
+      "id": "R26",
+      "domain": "5. Native reasoning and planning engine",
+      "requirement": "Uncertainty-aware abstention",
+      "status": "unassessed"
+    },
+    {
+      "id": "R27",
+      "domain": "5. Native reasoning and planning engine",
+      "requirement": "Incremental replanning",
+      "status": "unassessed"
+    },
+    {
+      "id": "R28",
+      "domain": "5. Native reasoning and planning engine",
+      "requirement": "Independent subproblem execution",
+      "status": "unassessed"
+    },
+    {
+      "id": "P01",
+      "domain": "6. Native program synthesis engine",
+      "requirement": "Semantic requirements to program specification",
+      "status": "unassessed"
+    },
+    {
+      "id": "P02",
+      "domain": "6. Native program synthesis engine",
+      "requirement": "Specification to typed program IR",
+      "status": "unassessed"
+    },
+    {
+      "id": "P03",
+      "domain": "6. Native program synthesis engine",
+      "requirement": "Abstract syntax tree construction",
+      "status": "unassessed"
+    },
+    {
+      "id": "P04",
+      "domain": "6. Native program synthesis engine",
+      "requirement": "Type inference",
+      "status": "unassessed"
+    },
+    {
+      "id": "P05",
+      "domain": "6. Native program synthesis engine",
+      "requirement": "Variable binding",
+      "status": "unassessed"
+    },
+    {
+      "id": "P06",
+      "domain": "6. Native program synthesis engine",
+      "requirement": "Scope analysis",
+      "status": "unassessed"
+    },
+    {
+      "id": "P07",
+      "domain": "6. Native program synthesis engine",
+      "requirement": "Function synthesis",
+      "status": "unassessed"
+    },
+    {
+      "id": "P08",
+      "domain": "6. Native program synthesis engine",
+      "requirement": "Control-flow synthesis",
+      "status": "unassessed"
+    },
+    {
+      "id": "P09",
+      "domain": "6. Native program synthesis engine",
+      "requirement": "Loop synthesis",
+      "status": "unassessed"
+    },
+    {
+      "id": "P10",
+      "domain": "6. Native program synthesis engine",
+      "requirement": "Recursive program synthesis",
+      "status": "unassessed"
+    },
+    {
+      "id": "P11",
+      "domain": "6. Native program synthesis engine",
+      "requirement": "Collection algorithm synthesis",
+      "status": "unassessed"
+    },
+    {
+      "id": "P12",
+      "domain": "6. Native program synthesis engine",
+      "requirement": "Class and module construction",
+      "status": "unassessed"
+    },
+    {
+      "id": "P13",
+      "domain": "6. Native program synthesis engine",
+      "requirement": "State-machine synthesis",
+      "status": "unassessed"
+    },
+    {
+      "id": "P14",
+      "domain": "6. Native program synthesis engine",
+      "requirement": "Event-driven program synthesis",
+      "status": "unassessed"
+    },
+    {
+      "id": "P15",
+      "domain": "6. Native program synthesis engine",
+      "requirement": "API contract synthesis",
+      "status": "unassessed"
+    },
+    {
+      "id": "P16",
+      "domain": "6. Native program synthesis engine",
+      "requirement": "Error-handling synthesis",
+      "status": "unassessed"
+    },
+    {
+      "id": "P17",
+      "domain": "6. Native program synthesis engine",
+      "requirement": "Resource lifecycle synthesis",
+      "status": "unassessed"
+    },
+    {
+      "id": "P18",
+      "domain": "6. Native program synthesis engine",
+      "requirement": "Multi-function program construction",
+      "status": "unassessed"
+    },
+    {
+      "id": "P19",
+      "domain": "6. Native program synthesis engine",
+      "requirement": "Multi-file application construction",
+      "status": "unassessed"
+    },
+    {
+      "id": "P20",
+      "domain": "6. Native program synthesis engine",
+      "requirement": "Dependency selection",
+      "status": "unassessed"
+    },
+    {
+      "id": "P21",
+      "domain": "6. Native program synthesis engine",
+      "requirement": "Library integration",
+      "status": "unassessed"
+    },
+    {
+      "id": "P22",
+      "domain": "6. Native program synthesis engine",
+      "requirement": "Typed-hole filling",
+      "status": "unassessed"
+    },
+    {
+      "id": "P23",
+      "domain": "6. Native program synthesis engine",
+      "requirement": "Programming by example",
+      "status": "unassessed"
+    },
+    {
+      "id": "P24",
+      "domain": "6. Native program synthesis engine",
+      "requirement": "Programming by specification",
+      "status": "unassessed"
+    },
+    {
+      "id": "P25",
+      "domain": "6. Native program synthesis engine",
+      "requirement": "Counterexample-guided inductive synthesis (CEGIS)",
+      "status": "unassessed"
+    },
+    {
+      "id": "P26",
+      "domain": "6. Native program synthesis engine",
+      "requirement": "Sketch-based synthesis",
+      "status": "unassessed"
+    },
+    {
+      "id": "P27",
+      "domain": "6. Native program synthesis engine",
+      "requirement": "Equality saturation and equivalent expression optimization",
+      "status": "unassessed"
+    },
+    {
+      "id": "P28",
+      "domain": "6. Native program synthesis engine",
+      "requirement": "Partial evaluation",
+      "status": "unassessed"
+    },
+    {
+      "id": "P29",
+      "domain": "6. Native program synthesis engine",
+      "requirement": "Dead-code elimination",
+      "status": "unassessed"
+    },
+    {
+      "id": "P30",
+      "domain": "6. Native program synthesis engine",
+      "requirement": "Automatic refactoring",
+      "status": "unassessed"
+    },
+    {
+      "id": "P31",
+      "domain": "6. Native program synthesis engine",
+      "requirement": "Code formatting and idiomatic realization",
+      "status": "unassessed"
+    },
+    {
+      "id": "P32",
+      "domain": "6. Native program synthesis engine",
+      "requirement": "Target-language lowering",
+      "status": "unassessed"
+    },
+    {
+      "id": "P33",
+      "domain": "6. Native program synthesis engine",
+      "requirement": "Source maps between IR and generated code",
+      "status": "unassessed"
+    },
+    {
+      "id": "P34",
+      "domain": "6. Native program synthesis engine",
+      "requirement": "Incremental regeneration of individual functions",
+      "status": "unassessed"
+    },
+    {
+      "id": "P35",
+      "domain": "6. Native program synthesis engine",
+      "requirement": "Synthesis search-space pruning",
+      "status": "unassessed"
+    },
+    {
+      "id": "P36",
+      "domain": "6. Native program synthesis engine",
+      "requirement": "Learned search guidance",
+      "status": "unassessed"
+    },
+    {
+      "id": "L01",
+      "domain": "7. Autonomous learning and capability acquisition",
+      "requirement": "Automated training curriculum",
+      "status": "unassessed"
+    },
+    {
+      "id": "L02",
+      "domain": "7. Autonomous learning and capability acquisition",
+      "requirement": "Learning from input/output demonstrations",
+      "status": "unassessed"
+    },
+    {
+      "id": "L03",
+      "domain": "7. Autonomous learning and capability acquisition",
+      "requirement": "Learning from formal specifications",
+      "status": "unassessed"
+    },
+    {
+      "id": "L04",
+      "domain": "7. Autonomous learning and capability acquisition",
+      "requirement": "Learning from source code",
+      "status": "unassessed"
+    },
+    {
+      "id": "L05",
+      "domain": "7. Autonomous learning and capability acquisition",
+      "requirement": "Learning from execution traces",
+      "status": "unassessed"
+    },
+    {
+      "id": "L06",
+      "domain": "7. Autonomous learning and capability acquisition",
+      "requirement": "Learning from compiler diagnostics",
+      "status": "unassessed"
+    },
+    {
+      "id": "L07",
+      "domain": "7. Autonomous learning and capability acquisition",
+      "requirement": "Learning from failed attempts",
+      "status": "unassessed"
+    },
+    {
+      "id": "L08",
+      "domain": "7. Autonomous learning and capability acquisition",
+      "requirement": "Learning from counterexamples",
+      "status": "unassessed"
+    },
+    {
+      "id": "L09",
+      "domain": "7. Autonomous learning and capability acquisition",
+      "requirement": "Learning from documentation",
+      "status": "unassessed"
+    },
+    {
+      "id": "L10",
+      "domain": "7. Autonomous learning and capability acquisition",
+      "requirement": "Learning from verified LLM-generated examples",
+      "status": "unassessed"
+    },
+    {
+      "id": "L11",
+      "domain": "7. Autonomous learning and capability acquisition",
+      "requirement": "Source code to executable IR transcompilation",
+      "status": "unassessed"
+    },
+    {
+      "id": "L12",
+      "domain": "7. Autonomous learning and capability acquisition",
+      "requirement": "Algorithm extraction",
+      "status": "unassessed"
+    },
+    {
+      "id": "L13",
+      "domain": "7. Autonomous learning and capability acquisition",
+      "requirement": "Abstraction discovery",
+      "status": "unassessed"
+    },
+    {
+      "id": "L14",
+      "domain": "7. Autonomous learning and capability acquisition",
+      "requirement": "Parameterization of discovered algorithms",
+      "status": "unassessed"
+    },
+    {
+      "id": "L15",
+      "domain": "7. Autonomous learning and capability acquisition",
+      "requirement": "Reusable subprogram discovery",
+      "status": "unassessed"
+    },
+    {
+      "id": "L16",
+      "domain": "7. Autonomous learning and capability acquisition",
+      "requirement": "Hierarchical skill induction",
+      "status": "unassessed"
+    },
+    {
+      "id": "L17",
+      "domain": "7. Autonomous learning and capability acquisition",
+      "requirement": "Automatic capability naming and typing",
+      "status": "unassessed"
+    },
+    {
+      "id": "L18",
+      "domain": "7. Autonomous learning and capability acquisition",
+      "requirement": "Capability dependency learning",
+      "status": "unassessed"
+    },
+    {
+      "id": "L19",
+      "domain": "7. Autonomous learning and capability acquisition",
+      "requirement": "Semantic association learning",
+      "status": "unassessed"
+    },
+    {
+      "id": "L20",
+      "domain": "7. Autonomous learning and capability acquisition",
+      "requirement": "Trainable capability activation",
+      "status": "unassessed"
+    },
+    {
+      "id": "L21",
+      "domain": "7. Autonomous learning and capability acquisition",
+      "requirement": "Reinforcement from verified execution outcomes",
+      "status": "unassessed"
+    },
+    {
+      "id": "L22",
+      "domain": "7. Autonomous learning and capability acquisition",
+      "requirement": "Learning through self-generated exercises",
+      "status": "unassessed"
+    },
+    {
+      "id": "L23",
+      "domain": "7. Autonomous learning and capability acquisition",
+      "requirement": "Active learning through uncertain cases",
+      "status": "unassessed"
+    },
+    {
+      "id": "L24",
+      "domain": "7. Autonomous learning and capability acquisition",
+      "requirement": "Transfer learning between programming languages",
+      "status": "unassessed"
+    },
+    {
+      "id": "L25",
+      "domain": "7. Autonomous learning and capability acquisition",
+      "requirement": "Transfer learning between task domains",
+      "status": "unassessed"
+    },
+    {
+      "id": "L26",
+      "domain": "7. Autonomous learning and capability acquisition",
+      "requirement": "Continual learning",
+      "status": "unassessed"
+    },
+    {
+      "id": "L27",
+      "domain": "7. Autonomous learning and capability acquisition",
+      "requirement": "Protection against catastrophic forgetting",
+      "status": "unassessed"
+    },
+    {
+      "id": "L28",
+      "domain": "7. Autonomous learning and capability acquisition",
+      "requirement": "Duplicate capability detection",
+      "status": "unassessed"
+    },
+    {
+      "id": "L29",
+      "domain": "7. Autonomous learning and capability acquisition",
+      "requirement": "Conflicting capability resolution",
+      "status": "unassessed"
+    },
+    {
+      "id": "L30",
+      "domain": "7. Autonomous learning and capability acquisition",
+      "requirement": "Capability consolidation",
+      "status": "unassessed"
+    },
+    {
+      "id": "L31",
+      "domain": "7. Autonomous learning and capability acquisition",
+      "requirement": "Automatic improvement of existing capabilities",
+      "status": "unassessed"
+    },
+    {
+      "id": "L32",
+      "domain": "7. Autonomous learning and capability acquisition",
+      "requirement": "Independent training and validation datasets",
+      "status": "unassessed"
+    },
+    {
+      "id": "L33",
+      "domain": "7. Autonomous learning and capability acquisition",
+      "requirement": "Training-data provenance",
+      "status": "unassessed"
+    },
+    {
+      "id": "L34",
+      "domain": "7. Autonomous learning and capability acquisition",
+      "requirement": "Learning rollback",
+      "status": "unassessed"
+    },
+    {
+      "id": "L35",
+      "domain": "7. Autonomous learning and capability acquisition",
+      "requirement": "Autonomous curriculum advancement",
+      "status": "unassessed"
+    },
+    {
+      "id": "L36",
+      "domain": "7. Autonomous learning and capability acquisition",
+      "requirement": "Incremental AIRW compilation",
+      "status": "unassessed"
+    },
+    {
+      "id": "AM01",
+      "domain": "8. AIR Model Transcompiler (AMT)",
+      "requirement": "Teacher model abstraction",
+      "status": "unassessed"
+    },
+    {
+      "id": "AM02",
+      "domain": "8. AIR Model Transcompiler (AMT)",
+      "requirement": "Automated capability probing",
+      "status": "unassessed"
+    },
+    {
+      "id": "AM03",
+      "domain": "8. AIR Model Transcompiler (AMT)",
+      "requirement": "Teacher-generated behavioral demonstrations",
+      "status": "unassessed"
+    },
+    {
+      "id": "AM04",
+      "domain": "8. AIR Model Transcompiler (AMT)",
+      "requirement": "Algorithm extraction from teacher solutions",
+      "status": "unassessed"
+    },
+    {
+      "id": "AM05",
+      "domain": "8. AIR Model Transcompiler (AMT)",
+      "requirement": "AST normalization",
+      "status": "unassessed"
+    },
+    {
+      "id": "AM06",
+      "domain": "8. AIR Model Transcompiler (AMT)",
+      "requirement": "Semantic equivalence checking",
+      "status": "unassessed"
+    },
+    {
+      "id": "AM07",
+      "domain": "8. AIR Model Transcompiler (AMT)",
+      "requirement": "Common computation discovery",
+      "status": "unassessed"
+    },
+    {
+      "id": "AM08",
+      "domain": "8. AIR Model Transcompiler (AMT)",
+      "requirement": "Repeated pattern abstraction",
+      "status": "unassessed"
+    },
+    {
+      "id": "AM09",
+      "domain": "8. AIR Model Transcompiler (AMT)",
+      "requirement": "Compilation into AIR executable IR",
+      "status": "unassessed"
+    },
+    {
+      "id": "AM10",
+      "domain": "8. AIR Model Transcompiler (AMT)",
+      "requirement": "Sparse classifier distillation",
+      "status": "unassessed"
+    },
+    {
+      "id": "AM11",
+      "domain": "8. AIR Model Transcompiler (AMT)",
+      "requirement": "HDC/VSA representation distillation",
+      "status": "unassessed"
+    },
+    {
+      "id": "AM12",
+      "domain": "8. AIR Model Transcompiler (AMT)",
+      "requirement": "Ternary parameter learning",
+      "status": "unassessed"
+    },
+    {
+      "id": "AM13",
+      "domain": "8. AIR Model Transcompiler (AMT)",
+      "requirement": "Capability-specific lightweight neural modules",
+      "status": "unassessed"
+    },
+    {
+      "id": "AM14",
+      "domain": "8. AIR Model Transcompiler (AMT)",
+      "requirement": "Selective activation compilation",
+      "status": "unassessed"
+    },
+    {
+      "id": "AM15",
+      "domain": "8. AIR Model Transcompiler (AMT)",
+      "requirement": "Cross-teacher comparison",
+      "status": "unassessed"
+    },
+    {
+      "id": "AM16",
+      "domain": "8. AIR Model Transcompiler (AMT)",
+      "requirement": "Hallucination and incorrect-example rejection",
+      "status": "unassessed"
+    },
+    {
+      "id": "AM17",
+      "domain": "8. AIR Model Transcompiler (AMT)",
+      "requirement": "Independent behavioral equivalence testing",
+      "status": "unassessed"
+    },
+    {
+      "id": "AM18",
+      "domain": "8. AIR Model Transcompiler (AMT)",
+      "requirement": "Knowledge-transfer coverage measurement",
+      "status": "unassessed"
+    },
+    {
+      "id": "AM19",
+      "domain": "8. AIR Model Transcompiler (AMT)",
+      "requirement": "Capability compression measurement",
+      "status": "unassessed"
+    },
+    {
+      "id": "AM20",
+      "domain": "8. AIR Model Transcompiler (AMT)",
+      "requirement": "Teacher removal and independent execution testing",
+      "status": "unassessed"
+    },
+    {
+      "id": "N01",
+      "domain": "9. Trainable alternative to conventional neural inference",
+      "requirement": "Sparse learned feature representations",
+      "status": "unassessed"
+    },
+    {
+      "id": "N02",
+      "domain": "9. Trainable alternative to conventional neural inference",
+      "requirement": "Trainable concept embeddings",
+      "status": "unassessed"
+    },
+    {
+      "id": "N03",
+      "domain": "9. Trainable alternative to conventional neural inference",
+      "requirement": "Hyperdimensional concept encoding",
+      "status": "unassessed"
+    },
+    {
+      "id": "N04",
+      "domain": "9. Trainable alternative to conventional neural inference",
+      "requirement": "Vector binding and unbinding",
+      "status": "unassessed"
+    },
+    {
+      "id": "N05",
+      "domain": "9. Trainable alternative to conventional neural inference",
+      "requirement": "Compositional semantic representations",
+      "status": "unassessed"
+    },
+    {
+      "id": "N06",
+      "domain": "9. Trainable alternative to conventional neural inference",
+      "requirement": "Weightless associative networks",
+      "status": "unassessed"
+    },
+    {
+      "id": "N07",
+      "domain": "9. Trainable alternative to conventional neural inference",
+      "requirement": "Ternary classifier experiments",
+      "status": "unassessed"
+    },
+    {
+      "id": "N08",
+      "domain": "9. Trainable alternative to conventional neural inference",
+      "requirement": "Sparse associative memory",
+      "status": "unassessed"
+    },
+    {
+      "id": "N09",
+      "domain": "9. Trainable alternative to conventional neural inference",
+      "requirement": "Trainable capability selection",
+      "status": "unassessed"
+    },
+    {
+      "id": "N10",
+      "domain": "9. Trainable alternative to conventional neural inference",
+      "requirement": "Learned program-search heuristics",
+      "status": "unassessed"
+    },
+    {
+      "id": "N11",
+      "domain": "9. Trainable alternative to conventional neural inference",
+      "requirement": "Learned planning heuristics",
+      "status": "unassessed"
+    },
+    {
+      "id": "N12",
+      "domain": "9. Trainable alternative to conventional neural inference",
+      "requirement": "Hierarchical activation networks",
+      "status": "unassessed"
+    },
+    {
+      "id": "N13",
+      "domain": "9. Trainable alternative to conventional neural inference",
+      "requirement": "Localized activation and computation",
+      "status": "unassessed"
+    },
+    {
+      "id": "N14",
+      "domain": "9. Trainable alternative to conventional neural inference",
+      "requirement": "Confidence estimation",
+      "status": "unassessed"
+    },
+    {
+      "id": "N15",
+      "domain": "9. Trainable alternative to conventional neural inference",
+      "requirement": "Out-of-distribution detection",
+      "status": "unassessed"
+    },
+    {
+      "id": "N16",
+      "domain": "9. Trainable alternative to conventional neural inference",
+      "requirement": "Compact domain-specific neural representations",
+      "status": "unassessed"
+    },
+    {
+      "id": "N17",
+      "domain": "9. Trainable alternative to conventional neural inference",
+      "requirement": "Selective inference over relevant modules",
+      "status": "unassessed"
+    },
+    {
+      "id": "N18",
+      "domain": "9. Trainable alternative to conventional neural inference",
+      "requirement": "Incremental parameter updates",
+      "status": "unassessed"
+    },
+    {
+      "id": "N19",
+      "domain": "9. Trainable alternative to conventional neural inference",
+      "requirement": "CPU SIMD-accelerated kernels",
+      "status": "unassessed"
+    },
+    {
+      "id": "N20",
+      "domain": "9. Trainable alternative to conventional neural inference",
+      "requirement": "Quality-adjusted comparison of representation types",
+      "status": "unassessed"
+    },
+    {
+      "id": "PL01",
+      "domain": "10. Programming language architecture",
+      "requirement": "Complete language-specific AST handling",
+      "status": "unassessed"
+    },
+    {
+      "id": "PL02",
+      "domain": "10. Programming language architecture",
+      "requirement": "Semantic analysis",
+      "status": "unassessed"
+    },
+    {
+      "id": "PL03",
+      "domain": "10. Programming language architecture",
+      "requirement": "Type-system modeling",
+      "status": "unassessed"
+    },
+    {
+      "id": "PL04",
+      "domain": "10. Programming language architecture",
+      "requirement": "Standard library knowledge",
+      "status": "unassessed"
+    },
+    {
+      "id": "PL05",
+      "domain": "10. Programming language architecture",
+      "requirement": "Language-specific idiom generation",
+      "status": "unassessed"
+    },
+    {
+      "id": "PL06",
+      "domain": "10. Programming language architecture",
+      "requirement": "IR-to-source lowering",
+      "status": "unassessed"
+    },
+    {
+      "id": "PL07",
+      "domain": "10. Programming language architecture",
+      "requirement": "Source-to-IR conversion",
+      "status": "unassessed"
+    },
+    {
+      "id": "PL08",
+      "domain": "10. Programming language architecture",
+      "requirement": "Compiler integration",
+      "status": "unassessed"
+    },
+    {
+      "id": "PL09",
+      "domain": "10. Programming language architecture",
+      "requirement": "Interpreter integration",
+      "status": "unassessed"
+    },
+    {
+      "id": "PL10",
+      "domain": "10. Programming language architecture",
+      "requirement": "Diagnostic interpretation",
+      "status": "unassessed"
+    },
+    {
+      "id": "PL11",
+      "domain": "10. Programming language architecture",
+      "requirement": "Automated repair",
+      "status": "unassessed"
+    },
+    {
+      "id": "PL12",
+      "domain": "10. Programming language architecture",
+      "requirement": "Test generation and execution",
+      "status": "unassessed"
+    },
+    {
+      "id": "PL13",
+      "domain": "10. Programming language architecture",
+      "requirement": "Cross-language translation",
+      "status": "unassessed"
+    },
+    {
+      "id": "PL14",
+      "domain": "10. Programming language architecture",
+      "requirement": "Language-specific resource safety",
+      "status": "unassessed"
+    },
+    {
+      "id": "PL15",
+      "domain": "10. Programming language architecture",
+      "requirement": "Language-specific performance optimization",
+      "status": "unassessed"
+    },
+    {
+      "id": "RE01",
+      "domain": "11. Repository-level intelligence",
+      "requirement": "Repository indexing",
+      "status": "unassessed"
+    },
+    {
+      "id": "RE02",
+      "domain": "11. Repository-level intelligence",
+      "requirement": "AST-based code indexing",
+      "status": "unassessed"
+    },
+    {
+      "id": "RE03",
+      "domain": "11. Repository-level intelligence",
+      "requirement": "Symbol resolution",
+      "status": "unassessed"
+    },
+    {
+      "id": "RE04",
+      "domain": "11. Repository-level intelligence",
+      "requirement": "Dependency graph construction",
+      "status": "unassessed"
+    },
+    {
+      "id": "RE05",
+      "domain": "11. Repository-level intelligence",
+      "requirement": "Function call graphs",
+      "status": "unassessed"
+    },
+    {
+      "id": "RE06",
+      "domain": "11. Repository-level intelligence",
+      "requirement": "Dataflow analysis",
+      "status": "unassessed"
+    },
+    {
+      "id": "RE07",
+      "domain": "11. Repository-level intelligence",
+      "requirement": "Control-flow analysis",
+      "status": "unassessed"
+    },
+    {
+      "id": "RE08",
+      "domain": "11. Repository-level intelligence",
+      "requirement": "Type relationship graphs",
+      "status": "unassessed"
+    },
+    {
+      "id": "RE09",
+      "domain": "11. Repository-level intelligence",
+      "requirement": "Project architecture inference",
+      "status": "unassessed"
+    },
+    {
+      "id": "RE10",
+      "domain": "11. Repository-level intelligence",
+      "requirement": "Build-system understanding",
+      "status": "unassessed"
+    },
+    {
+      "id": "RE11",
+      "domain": "11. Repository-level intelligence",
+      "requirement": "Configuration interpretation",
+      "status": "unassessed"
+    },
+    {
+      "id": "RE12",
+      "domain": "11. Repository-level intelligence",
+      "requirement": "API discovery",
+      "status": "unassessed"
+    },
+    {
+      "id": "RE13",
+      "domain": "11. Repository-level intelligence",
+      "requirement": "Documentation understanding",
+      "status": "unassessed"
+    },
+    {
+      "id": "RE14",
+      "domain": "11. Repository-level intelligence",
+      "requirement": "Change-impact analysis",
+      "status": "unassessed"
+    },
+    {
+      "id": "RE15",
+      "domain": "11. Repository-level intelligence",
+      "requirement": "Bug localization",
+      "status": "unassessed"
+    },
+    {
+      "id": "RE16",
+      "domain": "11. Repository-level intelligence",
+      "requirement": "Relevant code selection",
+      "status": "unassessed"
+    },
+    {
+      "id": "RE17",
+      "domain": "11. Repository-level intelligence",
+      "requirement": "Multi-file change planning",
+      "status": "unassessed"
+    },
+    {
+      "id": "RE18",
+      "domain": "11. Repository-level intelligence",
+      "requirement": "Incremental index updates",
+      "status": "unassessed"
+    },
+    {
+      "id": "RE19",
+      "domain": "11. Repository-level intelligence",
+      "requirement": "Context compression",
+      "status": "unassessed"
+    },
+    {
+      "id": "RE20",
+      "domain": "11. Repository-level intelligence",
+      "requirement": "Native patch synthesis",
+      "status": "unassessed"
+    },
+    {
+      "id": "RE21",
+      "domain": "11. Repository-level intelligence",
+      "requirement": "Cross-file refactoring",
+      "status": "unassessed"
+    },
+    {
+      "id": "RE22",
+      "domain": "11. Repository-level intelligence",
+      "requirement": "Test dependency discovery",
+      "status": "unassessed"
+    },
+    {
+      "id": "RE23",
+      "domain": "11. Repository-level intelligence",
+      "requirement": "Regression detection",
+      "status": "unassessed"
+    },
+    {
+      "id": "RE24",
+      "domain": "11. Repository-level intelligence",
+      "requirement": "Dependency compatibility analysis",
+      "status": "unassessed"
+    },
+    {
+      "id": "RE25",
+      "domain": "11. Repository-level intelligence",
+      "requirement": "Build failure diagnosis",
+      "status": "unassessed"
+    },
+    {
+      "id": "RE26",
+      "domain": "11. Repository-level intelligence",
+      "requirement": "Native GitHub operation planning",
+      "status": "unassessed"
+    },
+    {
+      "id": "RE27",
+      "domain": "11. Repository-level intelligence",
+      "requirement": "CI failure analysis",
+      "status": "unassessed"
+    },
+    {
+      "id": "RE28",
+      "domain": "11. Repository-level intelligence",
+      "requirement": "Architecture-aware code modification",
+      "status": "unassessed"
+    },
+    {
+      "id": "V01",
+      "domain": "12. Compiler, verifier and adversarial critic",
+      "requirement": "Syntax validation",
+      "status": "unassessed"
+    },
+    {
+      "id": "V02",
+      "domain": "12. Compiler, verifier and adversarial critic",
+      "requirement": "Type checking",
+      "status": "unassessed"
+    },
+    {
+      "id": "V03",
+      "domain": "12. Compiler, verifier and adversarial critic",
+      "requirement": "Automatic compilation",
+      "status": "unassessed"
+    },
+    {
+      "id": "V04",
+      "domain": "12. Compiler, verifier and adversarial critic",
+      "requirement": "Sandboxed execution",
+      "status": "unassessed"
+    },
+    {
+      "id": "V05",
+      "domain": "12. Compiler, verifier and adversarial critic",
+      "requirement": "Unit-test generation",
+      "status": "unassessed"
+    },
+    {
+      "id": "V06",
+      "domain": "12. Compiler, verifier and adversarial critic",
+      "requirement": "Independent behavioral test execution",
+      "status": "unassessed"
+    },
+    {
+      "id": "V07",
+      "domain": "12. Compiler, verifier and adversarial critic",
+      "requirement": "Property-based testing",
+      "status": "unassessed"
+    },
+    {
+      "id": "V08",
+      "domain": "12. Compiler, verifier and adversarial critic",
+      "requirement": "Boundary-value testing",
+      "status": "unassessed"
+    },
+    {
+      "id": "V09",
+      "domain": "12. Compiler, verifier and adversarial critic",
+      "requirement": "Adversarial test generation",
+      "status": "unassessed"
+    },
+    {
+      "id": "V10",
+      "domain": "12. Compiler, verifier and adversarial critic",
+      "requirement": "Fuzz testing",
+      "status": "unassessed"
+    },
+    {
+      "id": "V11",
+      "domain": "12. Compiler, verifier and adversarial critic",
+      "requirement": "Metamorphic testing",
+      "status": "unassessed"
+    },
+    {
+      "id": "V12",
+      "domain": "12. Compiler, verifier and adversarial critic",
+      "requirement": "Differential testing",
+      "status": "unassessed"
+    },
+    {
+      "id": "V13",
+      "domain": "12. Compiler, verifier and adversarial critic",
+      "requirement": "Static analysis",
+      "status": "unassessed"
+    },
+    {
+      "id": "V14",
+      "domain": "12. Compiler, verifier and adversarial critic",
+      "requirement": "Semantic invariant checking",
+      "status": "unassessed"
+    },
+    {
+      "id": "V15",
+      "domain": "12. Compiler, verifier and adversarial critic",
+      "requirement": "Memory-safety analysis",
+      "status": "unassessed"
+    },
+    {
+      "id": "V16",
+      "domain": "12. Compiler, verifier and adversarial critic",
+      "requirement": "Arithmetic overflow checking",
+      "status": "unassessed"
+    },
+    {
+      "id": "V17",
+      "domain": "12. Compiler, verifier and adversarial critic",
+      "requirement": "Deadlock detection",
+      "status": "unassessed"
+    },
+    {
+      "id": "V18",
+      "domain": "12. Compiler, verifier and adversarial critic",
+      "requirement": "Resource leak detection",
+      "status": "unassessed"
+    },
+    {
+      "id": "V19",
+      "domain": "12. Compiler, verifier and adversarial critic",
+      "requirement": "Infinite-loop detection",
+      "status": "unassessed"
+    },
+    {
+      "id": "V20",
+      "domain": "12. Compiler, verifier and adversarial critic",
+      "requirement": "Security vulnerability analysis",
+      "status": "unassessed"
+    },
+    {
+      "id": "V21",
+      "domain": "12. Compiler, verifier and adversarial critic",
+      "requirement": "Performance regression testing",
+      "status": "unassessed"
+    },
+    {
+      "id": "V22",
+      "domain": "12. Compiler, verifier and adversarial critic",
+      "requirement": "Requirement-to-test traceability",
+      "status": "unassessed"
+    },
+    {
+      "id": "V23",
+      "domain": "12. Compiler, verifier and adversarial critic",
+      "requirement": "Mutation testing",
+      "status": "unassessed"
+    },
+    {
+      "id": "V24",
+      "domain": "12. Compiler, verifier and adversarial critic",
+      "requirement": "Counterexample generation",
+      "status": "unassessed"
+    },
+    {
+      "id": "V25",
+      "domain": "12. Compiler, verifier and adversarial critic",
+      "requirement": "Verification evidence binding",
+      "status": "unassessed"
+    },
+    {
+      "id": "V26",
+      "domain": "12. Compiler, verifier and adversarial critic",
+      "requirement": "Formal verification for supported domains",
+      "status": "unassessed"
+    },
+    {
+      "id": "V27",
+      "domain": "12. Compiler, verifier and adversarial critic",
+      "requirement": "Test harness isolation",
+      "status": "unassessed"
+    },
+    {
+      "id": "V28",
+      "domain": "12. Compiler, verifier and adversarial critic",
+      "requirement": "Candidate promotion gates",
+      "status": "unassessed"
+    },
+    {
+      "id": "V29",
+      "domain": "12. Compiler, verifier and adversarial critic",
+      "requirement": "False-verification prevention",
+      "status": "unassessed"
+    },
+    {
+      "id": "V30",
+      "domain": "12. Compiler, verifier and adversarial critic",
+      "requirement": "Persistent verification records",
+      "status": "unassessed"
+    },
+    {
+      "id": "F01",
+      "domain": "13. Native automatic repair",
+      "requirement": "Compiler diagnostic classification",
+      "status": "unassessed"
+    },
+    {
+      "id": "F02",
+      "domain": "13. Native automatic repair",
+      "requirement": "Diagnostic-to-IR mapping",
+      "status": "unassessed"
+    },
+    {
+      "id": "F03",
+      "domain": "13. Native automatic repair",
+      "requirement": "Root-cause analysis",
+      "status": "unassessed"
+    },
+    {
+      "id": "F04",
+      "domain": "13. Native automatic repair",
+      "requirement": "Syntax repair",
+      "status": "unassessed"
+    },
+    {
+      "id": "F05",
+      "domain": "13. Native automatic repair",
+      "requirement": "Type repair",
+      "status": "unassessed"
+    },
+    {
+      "id": "F06",
+      "domain": "13. Native automatic repair",
+      "requirement": "Logic repair",
+      "status": "unassessed"
+    },
+    {
+      "id": "F07",
+      "domain": "13. Native automatic repair",
+      "requirement": "State-transition repair",
+      "status": "unassessed"
+    },
+    {
+      "id": "F08",
+      "domain": "13. Native automatic repair",
+      "requirement": "Event-loop repair",
+      "status": "unassessed"
+    },
+    {
+      "id": "F09",
+      "domain": "13. Native automatic repair",
+      "requirement": "Boundary-condition repair",
+      "status": "unassessed"
+    },
+    {
+      "id": "F10",
+      "domain": "13. Native automatic repair",
+      "requirement": "Concurrency repair",
+      "status": "unassessed"
+    },
+    {
+      "id": "F11",
+      "domain": "13. Native automatic repair",
+      "requirement": "Resource lifecycle repair",
+      "status": "unassessed"
+    },
+    {
+      "id": "F12",
+      "domain": "13. Native automatic repair",
+      "requirement": "Missing requirement detection",
+      "status": "unassessed"
+    },
+    {
+      "id": "F13",
+      "domain": "13. Native automatic repair",
+      "requirement": "Constraint-guided patch synthesis",
+      "status": "unassessed"
+    },
+    {
+      "id": "F14",
+      "domain": "13. Native automatic repair",
+      "requirement": "Counterexample-driven repair",
+      "status": "unassessed"
+    },
+    {
+      "id": "F15",
+      "domain": "13. Native automatic repair",
+      "requirement": "Minimal patch selection",
+      "status": "unassessed"
+    },
+    {
+      "id": "F16",
+      "domain": "13. Native automatic repair",
+      "requirement": "Patch re-verification",
+      "status": "unassessed"
+    },
+    {
+      "id": "F17",
+      "domain": "13. Native automatic repair",
+      "requirement": "Bounded repair iteration",
+      "status": "unassessed"
+    },
+    {
+      "id": "F18",
+      "domain": "13. Native automatic repair",
+      "requirement": "Failed-repair rollback",
+      "status": "unassessed"
+    },
+    {
+      "id": "F19",
+      "domain": "13. Native automatic repair",
+      "requirement": "Learning reusable repair transformations",
+      "status": "unassessed"
+    },
+    {
+      "id": "F20",
+      "domain": "13. Native automatic repair",
+      "requirement": "Repair without conventional LLM invocation",
+      "status": "unassessed"
+    },
+    {
+      "id": "RT01",
+      "domain": "14. Native runtime and resource efficiency",
+      "requirement": "Unified native intelligence runtime",
+      "status": "unassessed"
+    },
+    {
+      "id": "RT02",
+      "domain": "14. Native runtime and resource efficiency",
+      "requirement": "Instruction execution engine",
+      "status": "unassessed"
+    },
+    {
+      "id": "RT03",
+      "domain": "14. Native runtime and resource efficiency",
+      "requirement": "Native bytecode interpreter",
+      "status": "unassessed"
+    },
+    {
+      "id": "RT04",
+      "domain": "14. Native runtime and resource efficiency",
+      "requirement": "Optional JIT compilation",
+      "status": "unassessed"
+    },
+    {
+      "id": "RT05",
+      "domain": "14. Native runtime and resource efficiency",
+      "requirement": "Ahead-of-time capability compilation",
+      "status": "unassessed"
+    },
+    {
+      "id": "RT06",
+      "domain": "14. Native runtime and resource efficiency",
+      "requirement": "CPU SIMD optimization",
+      "status": "unassessed"
+    },
+    {
+      "id": "RT07",
+      "domain": "14. Native runtime and resource efficiency",
+      "requirement": "Parallel independent subproblem execution",
+      "status": "unassessed"
+    },
+    {
+      "id": "RT08",
+      "domain": "14. Native runtime and resource efficiency",
+      "requirement": "Demand-driven capability loading",
+      "status": "unassessed"
+    },
+    {
+      "id": "RT09",
+      "domain": "14. Native runtime and resource efficiency",
+      "requirement": "Selective memory mapping",
+      "status": "unassessed"
+    },
+    {
+      "id": "RT10",
+      "domain": "14. Native runtime and resource efficiency",
+      "requirement": "Working-memory budget management",
+      "status": "unassessed"
+    },
+    {
+      "id": "RT11",
+      "domain": "14. Native runtime and resource efficiency",
+      "requirement": "Capability eviction",
+      "status": "unassessed"
+    },
+    {
+      "id": "RT12",
+      "domain": "14. Native runtime and resource efficiency",
+      "requirement": "Hot capability cache",
+      "status": "unassessed"
+    },
+    {
+      "id": "RT13",
+      "domain": "14. Native runtime and resource efficiency",
+      "requirement": "Incremental computation",
+      "status": "unassessed"
+    },
+    {
+      "id": "RT14",
+      "domain": "14. Native runtime and resource efficiency",
+      "requirement": "Shared computation elimination",
+      "status": "unassessed"
+    },
+    {
+      "id": "RT15",
+      "domain": "14. Native runtime and resource efficiency",
+      "requirement": "Sparse activation",
+      "status": "unassessed"
+    },
+    {
+      "id": "RT16",
+      "domain": "14. Native runtime and resource efficiency",
+      "requirement": "Adaptive computation budgets",
+      "status": "unassessed"
+    },
+    {
+      "id": "RT17",
+      "domain": "14. Native runtime and resource efficiency",
+      "requirement": "Search termination guarantees",
+      "status": "unassessed"
+    },
+    {
+      "id": "RT18",
+      "domain": "14. Native runtime and resource efficiency",
+      "requirement": "Energy-aware execution",
+      "status": "unassessed"
+    },
+    {
+      "id": "RT19",
+      "domain": "14. Native runtime and resource efficiency",
+      "requirement": "Thermal-aware execution",
+      "status": "unassessed"
+    },
+    {
+      "id": "RT20",
+      "domain": "14. Native runtime and resource efficiency",
+      "requirement": "Optional hardware acceleration",
+      "status": "unassessed"
+    },
+    {
+      "id": "RT21",
+      "domain": "14. Native runtime and resource efficiency",
+      "requirement": "Persistent compiled capability cache",
+      "status": "unassessed"
+    },
+    {
+      "id": "RT22",
+      "domain": "14. Native runtime and resource efficiency",
+      "requirement": "Runtime telemetry",
+      "status": "unassessed"
+    },
+    {
+      "id": "RT23",
+      "domain": "14. Native runtime and resource efficiency",
+      "requirement": "Adaptive representation selection",
+      "status": "unassessed"
+    },
+    {
+      "id": "RT24",
+      "domain": "14. Native runtime and resource efficiency",
+      "requirement": "CPU-only execution without a model server",
+      "status": "unassessed"
+    },
+    {
+      "id": "H01",
+      "domain": "15. Remove mandatory LLM dependency",
+      "requirement": "Strict zero-LLM native mode",
+      "status": "unassessed"
+    },
+    {
+      "id": "H02",
+      "domain": "15. Remove mandatory LLM dependency",
+      "requirement": "Build and execute without model dependencies",
+      "status": "unassessed"
+    },
+    {
+      "id": "H03",
+      "domain": "15. Remove mandatory LLM dependency",
+      "requirement": "Identify unresolved computational subproblems",
+      "status": "unassessed"
+    },
+    {
+      "id": "H04",
+      "domain": "15. Remove mandatory LLM dependency",
+      "requirement": "Estimate independent capability coverage",
+      "status": "unassessed"
+    },
+    {
+      "id": "H05",
+      "domain": "15. Remove mandatory LLM dependency",
+      "requirement": "Optional subproblem-level escalation",
+      "status": "unassessed"
+    },
+    {
+      "id": "H06",
+      "domain": "15. Remove mandatory LLM dependency",
+      "requirement": "Typed interfaces for external assistance",
+      "status": "unassessed"
+    },
+    {
+      "id": "H07",
+      "domain": "15. Remove mandatory LLM dependency",
+      "requirement": "Independently verify external contributions",
+      "status": "unassessed"
+    },
+    {
+      "id": "H08",
+      "domain": "15. Remove mandatory LLM dependency",
+      "requirement": "Convert verified discoveries into reusable capabilities",
+      "status": "unassessed"
+    },
+    {
+      "id": "H09",
+      "domain": "15. Remove mandatory LLM dependency",
+      "requirement": "Track exact model invocation counts",
+      "status": "unassessed"
+    },
+    {
+      "id": "H10",
+      "domain": "15. Remove mandatory LLM dependency",
+      "requirement": "Track neural-generated versus natively synthesized code",
+      "status": "unassessed"
+    },
+    {
+      "id": "H11",
+      "domain": "15. Remove mandatory LLM dependency",
+      "requirement": "Prevent hidden model fallback",
+      "status": "unassessed"
+    },
+    {
+      "id": "H12",
+      "domain": "15. Remove mandatory LLM dependency",
+      "requirement": "Measure reduction in teacher dependence over successive learning cycles",
+      "status": "unassessed"
+    },
+    {
+      "id": "I01",
+      "domain": "16. Unified intelligence architecture",
+      "requirement": "Shared typed intelligence interface",
+      "status": "unassessed"
+    },
+    {
+      "id": "I02",
+      "domain": "16. Unified intelligence architecture",
+      "requirement": "Unified capability registry",
+      "status": "unassessed"
+    },
+    {
+      "id": "I03",
+      "domain": "16. Unified intelligence architecture",
+      "requirement": "Unified execution orchestrator",
+      "status": "unassessed"
+    },
+    {
+      "id": "I04",
+      "domain": "16. Unified intelligence architecture",
+      "requirement": "Shared working memory",
+      "status": "unassessed"
+    },
+    {
+      "id": "I05",
+      "domain": "16. Unified intelligence architecture",
+      "requirement": "Task lifecycle management",
+      "status": "unassessed"
+    },
+    {
+      "id": "I06",
+      "domain": "16. Unified intelligence architecture",
+      "requirement": "Cross-component evidence tracking",
+      "status": "unassessed"
+    },
+    {
+      "id": "I07",
+      "domain": "16. Unified intelligence architecture",
+      "requirement": "Failure propagation",
+      "status": "unassessed"
+    },
+    {
+      "id": "I08",
+      "domain": "16. Unified intelligence architecture",
+      "requirement": "Cancellation",
+      "status": "unassessed"
+    },
+    {
+      "id": "I09",
+      "domain": "16. Unified intelligence architecture",
+      "requirement": "Checkpointing",
+      "status": "unassessed"
+    },
+    {
+      "id": "I10",
+      "domain": "16. Unified intelligence architecture",
+      "requirement": "Persistent learning state",
+      "status": "unassessed"
+    },
+    {
+      "id": "I11",
+      "domain": "16. Unified intelligence architecture",
+      "requirement": "Deterministic execution mode",
+      "status": "unassessed"
+    },
+    {
+      "id": "I12",
+      "domain": "16. Unified intelligence architecture",
+      "requirement": "Stable CLI and API",
+      "status": "unassessed"
+    },
+    {
+      "id": "B01",
+      "domain": "17. Benchmarks and scientific validation",
+      "requirement": "Unseen arithmetic compositions",
+      "status": "unassessed"
+    },
+    {
+      "id": "B02",
+      "domain": "17. Benchmarks and scientific validation",
+      "requirement": "Unseen collection operations",
+      "status": "unassessed"
+    },
+    {
+      "id": "B03",
+      "domain": "17. Benchmarks and scientific validation",
+      "requirement": "Natural-language paraphrase interpretation",
+      "status": "unassessed"
+    },
+    {
+      "id": "B04",
+      "domain": "17. Benchmarks and scientific validation",
+      "requirement": "Algorithm synthesis",
+      "status": "unassessed"
+    },
+    {
+      "id": "B05",
+      "domain": "17. Benchmarks and scientific validation",
+      "requirement": "Data structure implementation",
+      "status": "unassessed"
+    },
+    {
+      "id": "B06",
+      "domain": "17. Benchmarks and scientific validation",
+      "requirement": "Control-flow synthesis",
+      "status": "unassessed"
+    },
+    {
+      "id": "B07",
+      "domain": "17. Benchmarks and scientific validation",
+      "requirement": "State-machine synthesis",
+      "status": "unassessed"
+    },
+    {
+      "id": "B08",
+      "domain": "17. Benchmarks and scientific validation",
+      "requirement": "Interactive application generation",
+      "status": "unassessed"
+    },
+    {
+      "id": "B09",
+      "domain": "17. Benchmarks and scientific validation",
+      "requirement": "Complete game generation",
+      "status": "unassessed"
+    },
+    {
+      "id": "B10",
+      "domain": "17. Benchmarks and scientific validation",
+      "requirement": "Multi-file application generation",
+      "status": "unassessed"
+    },
+    {
+      "id": "B11",
+      "domain": "17. Benchmarks and scientific validation",
+      "requirement": "Bug repair",
+      "status": "unassessed"
+    },
+    {
+      "id": "B12",
+      "domain": "17. Benchmarks and scientific validation",
+      "requirement": "Compiler-error correction",
+      "status": "unassessed"
+    },
+    {
+      "id": "B13",
+      "domain": "17. Benchmarks and scientific validation",
+      "requirement": "Repository-level issue resolution",
+      "status": "unassessed"
+    },
+    {
+      "id": "B14",
+      "domain": "17. Benchmarks and scientific validation",
+      "requirement": "Cross-language synthesis",
+      "status": "unassessed"
+    },
+    {
+      "id": "B15",
+      "domain": "17. Benchmarks and scientific validation",
+      "requirement": "Learning efficiency",
+      "status": "unassessed"
+    },
+    {
+      "id": "B16",
+      "domain": "17. Benchmarks and scientific validation",
+      "requirement": "Transfer learning",
+      "status": "unassessed"
+    },
+    {
+      "id": "B17",
+      "domain": "17. Benchmarks and scientific validation",
+      "requirement": "Compositional generalization",
+      "status": "unassessed"
+    },
+    {
+      "id": "B18",
+      "domain": "17. Benchmarks and scientific validation",
+      "requirement": "Resistance to memorization",
+      "status": "unassessed"
+    },
+    {
+      "id": "B19",
+      "domain": "17. Benchmarks and scientific validation",
+      "requirement": "Teacher-free execution",
+      "status": "unassessed"
+    },
+    {
+      "id": "B20",
+      "domain": "17. Benchmarks and scientific validation",
+      "requirement": "Out-of-distribution abstention",
+      "status": "unassessed"
+    },
+    {
+      "id": "B21",
+      "domain": "17. Benchmarks and scientific validation",
+      "requirement": "Cold-start latency",
+      "status": "unassessed"
+    },
+    {
+      "id": "B22",
+      "domain": "17. Benchmarks and scientific validation",
+      "requirement": "Warm execution latency",
+      "status": "unassessed"
+    },
+    {
+      "id": "B23",
+      "domain": "17. Benchmarks and scientific validation",
+      "requirement": "Whole-system peak memory",
+      "status": "unassessed"
+    },
+    {
+      "id": "B24",
+      "domain": "17. Benchmarks and scientific validation",
+      "requirement": "Energy per correct task",
+      "status": "unassessed"
+    },
+    {
+      "id": "B25",
+      "domain": "17. Benchmarks and scientific validation",
+      "requirement": "Intelligence representation size",
+      "status": "unassessed"
+    },
+    {
+      "id": "B26",
+      "domain": "17. Benchmarks and scientific validation",
+      "requirement": "Scalability as learned capabilities increase",
+      "status": "unassessed"
+    },
+    {
+      "id": "B27",
+      "domain": "17. Benchmarks and scientific validation",
+      "requirement": "Comparison with conventional LLMs",
+      "status": "unassessed"
+    },
+    {
+      "id": "B28",
+      "domain": "17. Benchmarks and scientific validation",
+      "requirement": "Comparison with deterministic symbolic systems",
+      "status": "unassessed"
+    },
+    {
+      "id": "B29",
+      "domain": "17. Benchmarks and scientific validation",
+      "requirement": "Component ablation studies",
+      "status": "unassessed"
+    },
+    {
+      "id": "B30",
+      "domain": "17. Benchmarks and scientific validation",
+      "requirement": "Reproducibility and independent evaluation",
+      "status": "unassessed"
+    }
+  ]
+}

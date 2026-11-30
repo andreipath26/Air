@@ -1,6 +1,6 @@
 # AIR SLM runtime design and implementation
 
-The air-slm crate adds a bounded escalation path for a locally hosted CPU SLM. It supports a llama.cpp-compatible server loading Gemma 4 E2B or SmolLM3 3B GGUF files, while CI uses a deterministic mock without model downloads.
+The air-slm crate adds a bounded escalation path for a locally hosted CPU SLM. It supports a llama.cpp-compatible server loading Gemma 4 E2B, SmolLM3 3B or Qwen2.5-Coder 7B GGUF files, while CI uses a deterministic mock without model downloads.
 
 ## Runtime contract
 
@@ -26,3 +26,5 @@ The deterministic router identifies six Rust coding challenge families. A leadin
     cargo test -p air-slm
 
 No model file is committed or downloaded by CI.
+
+The hybrid coding CLI is available behind the hybrid feature. Qwen has a 2,048-token context ceiling. Model-family configuration and deterministic mock tests do not demonstrate real inference. See [current state](current-state.md).

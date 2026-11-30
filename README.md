@@ -1,27 +1,70 @@
 # AIR — Adaptive Intelligence Representation
 
-**Researching intelligence that runs on the hardware people already own.**
+**CPU-first research into a replacement for conventional AI weights, starting with coding.**
 
-AIR explores whether knowledge and learned capabilities can be curated, indexed, composed and executed in representations other than dense numerical weights. Inspired by A.L.I.C.E., cognitive architectures, modern semantic models and compiler engineering, AIR aims to combine selective retrieval, executable knowledge and optional neural reasoning on ordinary CPUs.
+AIR investigates whether learned software-engineering capabilities can be compiled into reusable, composable representations rather than loaded as dense LLM weights. Its intended intelligence is the AIR-native capability representation, not a database, an API wrapper or a compiler. Conventional models are optional assistance, not the replacement itself.
 
-## Status
-Early structured-knowledge prototype. No validated efficiency or intelligence claims. See the [master roadmap](ROADMAP.md), [architecture](docs/architecture/overview.md), [research ledger](research/research-ledger.json), [implementation ledger](research/implementation-ledger.json) and [benchmark protocol](docs/benchmark-methodology/protocol.md). See the [AIR evidence index](docs/research/air-evidence-index.md) for exact benchmark, workflow, Actions artifact, and external-reference locations.
+## Current implementation baseline — 2026-11-28
 
-## Development
-Requires stable Rust and Cargo. No runtime dependencies in the bootstrap.
+The consolidated coding development branch `feat/neuro-symbolic-dual-gauntlet` contains all 13 integration PRs; source baseline `a23763c538d005283eb0997fe6d00274cd62007e`. No open PRs remained at consolidation. The final validated PR head was `fd235c58afcc1e9aa9841e03e5e2f3d6424b57cc`: [full CI](https://github.com/andreipath26/Air/actions/runs/46194958240), [pipeline smoke](https://github.com/andreipath26/Air/actions/runs/46194958194), [Linux candidates](https://github.com/andreipath26/Air/actions/runs/46194958198) and [branch CI](https://github.com/andreipath26/Air/actions/runs/46194954540) passed. Smoke: 292 workspace tests, zero failures; fuzzy routing 6/6; deterministic Mode A and mock Mode B each 12/12. This is not a real-model or hardware acceptance run. G01-Code, G02-Code and coding P22 remain open.
+
+See [current implementation and deployment boundaries](docs/architecture/current-state.md).
+
+## What exists today
+
+| Component | Current capability |
+|---|---|
+| AIR Native | Offline proposal CLI, AIRW archive inspection, exact replay and lexical rule selection; abstains when unsupported. |
+| AIR Hybrid | Optional local llama.cpp escalation, including Qwen2.5-Coder 7B family configuration; proposals remain unverified. |
+| AIRW | Versioned archive, memory-mapped reads, dependency and overlay representations, compaction and distillation primitives. |
+| Neural primitives | Packed HDC, ternary routing, SIMD/BITCOS and ambiguity/routing experiments. |
+| Coding infrastructure | Tree-sitter indexing for 15 language entries, bounded diagnostic adapters, Rust repair, dependency slicing, HTN planning and invariant heuristics. |
+| Verification | Warm Rust compiler/cache, sandboxed generated tests, adversarial probes and candidate-bound critic proof. These are library components, not automatically wired into every CLI proposal. |
+| GitHub | Typed REST/GraphQL operations, permission inventory, mutation policy, bounded binary transport, routing and diagnostics. Coverage is partial, not exhaustive. |
+
+## Quick start
+
+Requires stable Rust/Cargo and a native C/C++ build toolchain for dependencies. Linux is the primary sandbox and distribution target.
 
 ```sh
 cargo test --workspace
+cargo build --release -p air-cli
 cargo run -p air-cli -- doctor
-cargo run --release -p air-bench -- 100000
+cargo run -p air-cli -- coding --help
+cargo run -p air-cli -- coding inspect /path/to/weights.airw
+cargo run -p air-cli -- coding native-chat /path/to/weights.airw rust
 ```
 
-The synthetic harness and retrieval benchmark are not AI benchmarks. AIR is independent of KILN; future integration is optional. Target: Dell Latitude 7490, i7-8650U, 16 GB RAM, NVMe, CPU-only offline inference.
+The archive is caller-supplied; no production learned coding package is bundled. Native does not load conventional LLM weights. Outputs are JSON proposals, not automatic edits or verified solutions.
 
-## Research priorities
-Information curation, overlapping categories, modern Graphmaster, small semantic router, cognitive memory, executable knowledge, intelligence compiler and adaptive inference. Compare against strong historical, neural and hybrid baselines. Publish negative findings as well as successes.
+### Optional hybrid mode
 
-License selection pending owner decision; public visibility alone does not grant a reuse license.
+```sh
+cargo build --release -p air-cli --features hybrid
+cargo run -p air-cli --features hybrid -- coding hybrid /path/to/weights.airw rust "your task" /path/to/llama-server /path/to/Qwen2.5-Coder-7B-Instruct-Q4_K_M.gguf 18080
+```
+
+Supply a compatible local server, GGUF and Linux prlimit. No model download is automatic. Qwen coding requests are bounded to a 2,048-token context. See [CLI contract](docs/architecture/coding-cli.md) and [runtime](docs/architecture/air-slm-runtime.md). Experimental Linux candidates are available from the linked Actions run, not a certified production release.
+
+## Evidence and next milestones
+
+The mandatory target is the Dell Latitude 7490 (i7-8650U, 16 GB DDR4, NVMe, CPU-only). Before deployment: produce a learned AIRW coding package, connect proposal generation to independent behavior verification and safe promotion, freeze the coding benchmark and compare AIR-only, hybrid and pinned Qwen baselines on the Dell. The roadmap requires held-out coding quality and at least 50% lower whole-system peak RAM and energy per correct task for G02-Code. No weight-replacement, quality or energy savings claim is established yet.
+
+## Documentation
+
+- [Master roadmap](ROADMAP.md) — active coding Track A; preserved deferred Track B.
+- [Current architecture](docs/architecture/overview.md) and [implementation status](docs/architecture/current-state.md).
+- [Language coverage](docs/multilanguage-coverage.md), [security model](docs/security/threat-model.md), [invariant gate](docs/architecture/formal-invariant-gate.md).
+- [Benchmark evidence](BENCHMARKS.md), [research ledger](research/research-ledger.json), [implementation ledger](research/implementation-ledger.json), [coding status ledger](research/coding-status.json).
+- [GitHub API coverage](crates/air-github/docs/actions-security-coverage.md), [collaboration](crates/air-github/docs/collab.md), [optional Copilot bridge](crates/air-github/docs/copilot-bridge.md).
+
+AIR is independent of KILN. License selection remains pending owner decision; public visibility alone does not grant a reuse license.
+
+---
+
+## Historical prototype usage reference
+
+The following examples document earlier research tracks, retained for reproducibility. They are not the active coding deployment target.
 
 ## Indexed prototype
 ```sh
@@ -124,3 +167,7 @@ Context-aware extraction and multi-teacher trace reconciliation are available. I
 
 ## Automated teacher reconciliation and quantized experiment
 The AMT matrix now has a dependent reconciliation job that checks corpus and teacher identities, builds the reference-validated union and benchmarks it. The quantized workflow resolves and records official upstream commit and LFS hashes on its development push trigger, verifies downloaded bytes, and supports explicit pins for reproduction. See docs/architecture/g01-automation.md. Neither workflow certifies G01.
+
+## Experimental coding CLI distributions
+
+See [Native and Hybrid CLI](docs/architecture/coding-cli.md). Both remain proposal-only pending behavior verification and hardware acceptance.

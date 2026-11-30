@@ -6,4 +6,4 @@ Dependency-free CPU primitives for AIR experiments.
 - `PackedTernaryRouter` stores four `{-1, 0, +1}` parameters per byte, scores 64-feature blocks with integer population counts, and offers caller-bounded batch parallelism.
 - Tests compare optimized scoring/permutation with scalar references. Run the microbenchmark in release mode with `cargo bench -p air-neural --bench neural_primitives`.
 
-This remains an experimental crate. It is not integrated with `air-core` or a compiled `.airw` archive, and the benchmark harness does not establish Dell Latitude 7490 performance or generalization quality.
+This remains an experimental crate. The workspace now also includes SIMD/BITCOS, ambiguity and GitHub routing experiments; do not confuse these primitives or fixture integration with a production learned AIRW model. The benchmark harness does not establish Dell Latitude 7490 performance or generalization quality.
